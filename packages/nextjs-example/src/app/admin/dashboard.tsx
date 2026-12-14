@@ -1,0 +1,293 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { AdminIssue, AdminPull, WaitingRun } from "./server";
+
+const REPO_URL = "https://github.com/Meet-hybrid/soroban-forge";
+const DRIPS_URL = "https://www.drips.network/wave/stellar";
+
+type Tab = "issues" | "pulls" | "runs";
+type IssueFilter = "applied" | "assigned" | "all";
+type Notice = { kind: "ok" | "error"; text: string } | null;
+
+async function call(path: string, method: string, body?: unknown): Promise<{ ok: boolean; data: Record<string, unknown> }> {
+  const response = await fetch(path, {
+    method,
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  }).catch(() => null);
+  if (!response) return { ok: false, data: { error: "Could not reach the server" } };
+  const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  return { ok: response.ok, data };
+}
+
+function isWave(issue: AdminIssue) {
+  return issue.labels.some((label) => label.toLowerCase().includes("wave"));
+}
+
+function ago(iso: string) {
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  return days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
+}
+
+export default function Dashboard() {
+  const router = useRouter();
+  const [tab, setTab] = useState<Tab>("issues");
+  const [issues, setIssues] = useState<AdminIssue[] | null>(null);
+  const [pulls, setPulls] = useState<AdminPull[] | null>(null);
+  const [runs, setRuns] = useState<WaitingRun[] | null>(null);
+  const [filter, setFilter] = useState<IssueFilter>("applied");
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice>(null);
+
+  const signedOut = useCallback(() => router.refresh(), [router]);
+
+  const loadIssues = useCallback(async () => {
+    const { ok, data } = await call("/api/admin/issues", "GET");
+    if (!ok) {
+      if (data.error === "Sign in again") return signedOut();
+      setNotice({ kind: "error", text: String(data.error) });
+      return;
+    }
+    setIssues(data.issues as AdminIssue[]);
+  }, [signedOut]);
+
+  const loadPulls = useCallback(async () => {
+    const { ok, data } = await call("/api/admin/pulls", "GET");
+    if (!ok) {
+      if (data.error === "Sign in again") return signedOut();
+      setNotice({ kind: "error", text: String(data.error) });
+      return;
+    }
+    setPulls(data.pulls as AdminPull[]);
+    setRuns(data.runs as WaitingRun[]);
+  }, [signedOut]);
+
+  useEffect(() => {
+    void loadIssues();
+    void loadPulls();
+  }, [loadIssues, loadPulls]);
+
+  async function act(key: string, path: string, method: string, body: unknown, success: string, reload: () => Promise<void>) {
+    setBusy(key);
+    setNotice(null);
+    const { ok, data } = await call(path, method, body);
+    setBusy(null);
+    if (!ok && data.error === "Sign in again") return signedOut();
+    setNotice(ok ? { kind: "ok", text: success } : { kind: "error", text: String(data.error ?? "Failed") });
+    await reload();
+  }
+
+  const assign = (issue: AdminIssue, login: string) =>
+    act(`assign-${issue.number}-${login}`, `/api/admin/issues/${issue.number}/assignees`, "POST", { login }, `Assigned #${issue.number} to ${login}`, loadIssues);
+  const unassign = (issue: AdminIssue, login: string) =>
+    act(`unassign-${issue.number}-${login}`, `/api/admin/issues/${issue.number}/assignees`, "DELETE", { login }, `Removed ${login} from #${issue.number}`, loadIssues);
+  const approveRun = (id: number) =>
+    act(`run-${id}`, `/api/admin/runs/${id}/approve`, "POST", undefined, "Workflow approved; checks will start shortly", loadPulls);
+  const approvePull = (pull: AdminPull) =>
+    act(`approve-${pull.number}`, `/api/admin/pulls/${pull.number}/approve`, "POST", undefined, `Approved #${pull.number}`, loadPulls);
+  const updateBranch = (pull: AdminPull) =>
+    act(`update-${pull.number}`, `/api/admin/pulls/${pull.number}/update-branch`, "POST", undefined, `Updating #${pull.number} with ${pull.base}; checks will run again`, loadPulls);
+  const merge = (pull: AdminPull) => {
+    if (!window.confirm(`Squash-merge #${pull.number} "${pull.title}" into ${pull.base}?`)) return;
+    void act(`merge-${pull.number}`, `/api/admin/pulls/${pull.number}/merge`, "POST", { sha: pull.headSha }, `Merged #${pull.number}`, async () => {
+      await Promise.all([loadPulls(), loadIssues()]);
+    });
+  };
+
+  async function signOut() {
+    await call("/api/admin/logout", "POST");
+    signedOut();
+  }
+
+  const shownIssues = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return (issues ?? [])
+      .filter((issue) => {
+        if (filter === "applied") return issue.applications.length > 0 && issue.assignees.length === 0;
+        if (filter === "assigned") return issue.assignees.length > 0;
+        return true;
+      })
+      .filter((issue) => !needle || `${issue.number} ${issue.title} ${issue.applications.map((application) => application.login).join(" ")} ${issue.commented.join(" ")} ${issue.assignees.join(" ")}`.toLowerCase().includes(needle));
+  }, [issues, filter, query]);
+
+  const counts = {
+    applied: (issues ?? []).filter((issue) => issue.applications.length > 0 && issue.assignees.length === 0).length,
+    assigned: (issues ?? []).filter((issue) => issue.assignees.length > 0).length,
+    all: issues?.length ?? 0,
+  };
+
+  return (
+    <main className="site-container app-page admin">
+      <div className="admin-top">
+        <div>
+          <h1 className="page-title">Admin</h1>
+          <p className="page-sub">Assign issues, approve workflows and merge pull requests. Everything here is done on GitHub as the token&apos;s owner.</p>
+        </div>
+        <div className="admin-top-actions">
+          <button className="btn btn-sm" onClick={() => { void loadIssues(); void loadPulls(); }}>Refresh</button>
+          <button className="btn btn-sm" onClick={signOut}>Sign out</button>
+        </div>
+      </div>
+
+      <div className="issue-tabs admin-tabs" role="tablist">
+        <button className={`btn issue-tab ${tab === "issues" ? "selected" : ""}`} onClick={() => setTab("issues")}>Issues<span>{issues?.length ?? "…"}</span></button>
+        <button className={`btn issue-tab ${tab === "pulls" ? "selected" : ""}`} onClick={() => setTab("pulls")}>Pull requests<span>{pulls?.length ?? "…"}</span></button>
+        <button className={`btn issue-tab ${tab === "runs" ? "selected" : ""}`} onClick={() => setTab("runs")}>Waiting workflows<span>{runs?.length ?? "…"}</span></button>
+      </div>
+
+      {notice && <p className={notice.kind === "ok" ? "admin-ok" : "issue-error"} role="status">{notice.text}</p>}
+
+      {tab === "issues" && (
+        <section>
+          <p className="admin-note">
+            Applications from the <a href={DRIPS_URL} target="_blank" rel="noreferrer">Drips app</a> appear here with the applicant&apos;s message. Assigning is the same
+            as assigning on GitHub, which Drips counts. Assign before the pull request is merged, or the points may not count.
+          </p>
+          <div className="issue-controls admin-controls">
+            <div className="issue-tabs">
+              {([["applied", "Applied, not assigned"], ["assigned", "Assigned"], ["all", "All open"]] as Array<[IssueFilter, string]>).map(([key, label]) => (
+                <button key={key} className={`btn issue-tab ${filter === key ? "selected" : ""}`} onClick={() => setFilter(key)}>{label}<span>{counts[key]}</span></button>
+              ))}
+            </div>
+            <input className="issue-search" placeholder="Search number, title or person" value={query} onChange={(event) => setQuery(event.target.value)} />
+          </div>
+          {issues === null ? <div className="issue-loading">Loading issues…</div> : shownIssues.length === 0 ? <div className="issue-empty">Nothing here.</div> : (
+            <div className="admin-list">
+              {shownIssues.map((issue) => (
+                <IssueRow key={issue.number} issue={issue} busy={busy} onAssign={assign} onUnassign={unassign} />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === "pulls" && (
+        <section>
+          <p className="admin-note">Only pull requests into <code>develop</code> can be merged here. Releases to <code>main</code> stay manual.</p>
+          {pulls === null ? <div className="issue-loading">Loading pull requests…</div> : pulls.length === 0 ? <div className="issue-empty">No open pull requests.</div> : (
+            <div className="admin-list">
+              {pulls.map((pull) => (
+                <div className="issue-card admin-row" key={pull.number}>
+                  <div className="admin-row-main">
+                    <a className="issue-title" href={pull.url} target="_blank" rel="noreferrer"><span className="issue-number">#{pull.number}</span> {pull.title}</a>
+                    <div className="admin-meta">
+                      {pull.author ?? "unknown"} · {pull.branch} → {pull.base} · updated {ago(pull.updatedAt)}
+                      {pull.draft && <span className="issue-pill">draft</span>}
+                    </div>
+                    <div className="admin-meta">
+                      <span className={pull.checks.failed ? "admin-bad" : pull.checks.pending ? "" : "admin-good"}>
+                        Checks: {pull.checks.passed} passed{pull.checks.failed ? `, ${pull.checks.failed} failed` : ""}{pull.checks.pending ? `, ${pull.checks.pending} running` : ""}
+                      </span>
+                      {" · "}
+                      Reviews: {Object.keys(pull.reviews).length ? Object.entries(pull.reviews).map(([login, state]) => `${login} ${state.toLowerCase().replace("_", " ")}`).join(", ") : "none"}
+                    </div>
+                    {pull.blocker && <div className="admin-meta admin-blocker">{pull.blocker}</div>}
+                  </div>
+                  <div className="admin-actions">
+                    {pull.waitingRuns.length > 0 && (
+                      <button className="btn btn-sm" disabled={busy !== null} onClick={() => pull.waitingRuns.forEach((id) => void approveRun(id))}>Approve workflows ({pull.waitingRuns.length})</button>
+                    )}
+                    {pull.mergeableState === "behind" && <button className="btn btn-sm" disabled={busy !== null} onClick={() => void updateBranch(pull)}>Update branch</button>}
+                    {!Object.values(pull.reviews).includes("APPROVED") && <button className="btn btn-sm" disabled={busy !== null} onClick={() => void approvePull(pull)}>Approve</button>}
+                    <button className="btn btn-sm btn-primary" disabled={busy !== null || pull.blocker !== null} title={pull.blocker ?? "Squash-merge"} onClick={() => merge(pull)}>
+                      {busy === `merge-${pull.number}` ? "Merging…" : "Merge"}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === "runs" && (
+        <section>
+          <p className="admin-note">Workflow runs from forks wait here until a maintainer approves them. Read the pull request&apos;s changes first: approved runs execute its code.</p>
+          {runs === null ? <div className="issue-loading">Loading workflows…</div> : runs.length === 0 ? <div className="issue-empty">No workflows waiting.</div> : (
+            <div className="admin-list">
+              {runs.map((run) => (
+                <div className="issue-card admin-row" key={run.id}>
+                  <div className="admin-row-main">
+                    <a className="issue-title" href={run.url} target="_blank" rel="noreferrer">{run.name}</a>
+                    <div className="admin-meta">
+                      {run.pull ? <a href={`${REPO_URL}/pull/${run.pull}`} target="_blank" rel="noreferrer">#{run.pull}</a> : <>{run.branch} (no open pull request)</>} · {run.actor ?? "unknown"} · {ago(run.createdAt)}
+                    </div>
+                  </div>
+                  <div className="admin-actions">
+                    <button className="btn btn-sm btn-primary" disabled={busy !== null} onClick={() => void approveRun(run.id)}>{busy === `run-${run.id}` ? "Approving…" : "Approve"}</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+    </main>
+  );
+}
+
+function IssueRow({ issue, busy, onAssign, onUnassign }: {
+  issue: AdminIssue;
+  busy: string | null;
+  onAssign: (issue: AdminIssue, login: string) => Promise<void>;
+  onUnassign: (issue: AdminIssue, login: string) => Promise<void>;
+}) {
+  const [other, setOther] = useState("");
+  const [showAll, setShowAll] = useState(false);
+  const applications = issue.applications.filter((application) => !issue.assignees.includes(application.login));
+  const shown = showAll ? applications : applications.slice(0, 6);
+  const assignButton = (login: string) => (
+    <button className="btn btn-sm" disabled={busy !== null} onClick={() => void onAssign(issue, login)}>
+      {busy === `assign-${issue.number}-${login}` ? "Assigning…" : "Assign"}
+    </button>
+  );
+  return (
+    <div className="issue-card admin-row">
+      <div className="admin-row-main">
+        <a className="issue-title" href={issue.url} target="_blank" rel="noreferrer"><span className="issue-number">#{issue.number}</span> {issue.title}</a>
+        <div className="admin-meta">
+          {isWave(issue) ? <span className="issue-pill wave">Stellar Wave</span> : <span className="issue-pill">no Wave label</span>} updated {ago(issue.updatedAt)}
+        </div>
+        <div className="admin-people">
+          <span className="admin-label">Assigned</span>
+          {issue.assignees.length === 0 && <span className="admin-meta">nobody</span>}
+          {issue.assignees.map((login) => (
+            <span className="admin-person" key={login}>
+              <a href={`https://github.com/${login}`} target="_blank" rel="noreferrer">{login}</a>
+              <button className="admin-x" aria-label={`Unassign ${login}`} disabled={busy !== null} onClick={() => void onUnassign(issue, login)}>×</button>
+            </span>
+          ))}
+        </div>
+        <div className="admin-label">Applied on Drips ({applications.length})</div>
+        {applications.length === 0 && <span className="admin-meta">No applications yet.</span>}
+        {shown.length > 0 && (
+          <div className="admin-applications">
+            {shown.map((application) => (
+              <div className="admin-application" key={application.login}>
+                <div>
+                  <a href={`https://github.com/${application.login}`} target="_blank" rel="noreferrer"><strong>{application.login}</strong></a>
+                  <span className="admin-meta"> · {ago(application.appliedAt)}</span>
+                  {application.message && <p>{application.message}</p>}
+                </div>
+                {assignButton(application.login)}
+              </div>
+            ))}
+            {applications.length > shown.length && (
+              <button className="btn btn-sm issue-tab" onClick={() => setShowAll(true)}>show all {applications.length}</button>
+            )}
+          </div>
+        )}
+        {issue.commented.length > 0 && (
+          <div className="admin-meta">Commented without a Drips application: {issue.commented.join(", ")}</div>
+        )}
+      </div>
+      <form className="admin-actions" onSubmit={(event) => { event.preventDefault(); if (other.trim()) void onAssign(issue, other.trim()).then(() => setOther("")); }}>
+        <input className="input admin-other" placeholder="GitHub username" value={other} onChange={(event) => setOther(event.target.value)} />
+        <button className="btn btn-sm" type="submit" disabled={busy !== null || !other.trim()}>Assign</button>
+      </form>
+    </div>
+  );
+}
