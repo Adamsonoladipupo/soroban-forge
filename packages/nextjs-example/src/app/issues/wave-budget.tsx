@@ -52,7 +52,8 @@ export default function WaveBudget() {
   const summary = useMemo(() => {
     if (!data || !wave) return null;
     const used = wave.issues.reduce((sum, issue) => sum + issue.points, 0);
-    const remaining = Math.max(0, data.budget - used);
+    const planned = wave.planned.reduce((sum, issue) => sum + issue.points, 0);
+    const remaining = Math.max(0, data.budget - used - planned);
     const people = new Map<string, { issues: number; points: number; closed: number }>();
     for (const issue of wave.issues) {
       const entry = people.get(issue.assignee) ?? { issues: 0, points: 0, closed: 0 };
@@ -64,7 +65,7 @@ export default function WaveBudget() {
     const contributors = [...people.entries()]
       .map(([name, entry]) => ({ name, ...entry }))
       .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
-    return { used, remaining, contributors };
+    return { used, planned, remaining, contributors };
   }, [data, wave]);
 
   return (
@@ -73,8 +74,9 @@ export default function WaveBudget() {
         <div>
           <h2>Stellar Wave budget</h2>
           <p>
-            Points per Wave, from GitHub: an issue counts when it was assigned during the Wave, for the
-            points of its complexity label.
+            Points per Wave, from GitHub, for the points of each issue&apos;s complexity label. An issue is
+            assigned when someone was assigned to it during the Wave; until then, an open issue with the
+            Stellar Wave label is held back from the budget as labelled, not assigned.
           </p>
         </div>
         {data && (
@@ -100,6 +102,7 @@ export default function WaveBudget() {
           <dl className="wave-figures">
             <div><dt>Budget</dt><dd>{number(data.budget)}</dd></div>
             <div><dt>Assigned</dt><dd>{number(summary.used)}<small>{wave.issues.length} issues</small></dd></div>
+            <div><dt>Labelled, not assigned</dt><dd>{number(summary.planned)}<small>{wave.planned.length} issues</small></dd></div>
             <div><dt>Remaining</dt><dd>{number(summary.remaining)}</dd></div>
             <div>
               <dt>Room for</dt>
@@ -114,6 +117,7 @@ export default function WaveBudget() {
           </dl>
           <div className="wave-bar" aria-hidden="true">
             <i style={{ width: `${Math.min(100, (summary.used / data.budget) * 100)}%` }} />
+            <i className="wave-bar-planned" style={{ width: `${Math.min(100, (summary.planned / data.budget) * 100)}%` }} />
           </div>
 
           {wave.start ? (
