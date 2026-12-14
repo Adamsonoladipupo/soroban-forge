@@ -243,20 +243,22 @@ h3 { font-size: 15px; font-weight: 600; margin: 0; }
 .wave-select { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-muted); }
 .wave-select select { height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
 .wave-dates { margin: 16px 0 0; font-size: 14px; color: var(--text-muted); }
-.wave-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 16px 0 12px; border: 1px solid var(--border); border-radius: 6px; }
+.wave-figures { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; margin: 16px 0 12px; border: 1px solid var(--border); border-radius: 6px; }
 .wave-figures div { padding: 14px 16px; border-left: 1px solid var(--border); }
 .wave-figures div:first-child { border-left: 0; }
 .wave-figures dt { font-size: 13px; color: var(--text-muted); }
 .wave-figures dd { margin: 4px 0 0; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .wave-figures small { display: block; font-size: 12px; font-weight: 400; color: var(--text-muted); margin-top: 2px; }
 .wave-bar { height: 6px; background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; margin-bottom: 20px; }
+.wave-bar { display: flex; }
 .wave-bar i { display: block; height: 100%; background: var(--text); }
+.wave-bar i.wave-bar-planned { background: var(--text-muted); opacity: .45; }
 .wave-note { font-size: 13px; color: var(--text-muted); margin: 14px 0 0; }
 .wave-unlabelled { margin-top: 16px; font-size: 14px; }
 .wave-unlabelled summary { cursor: pointer; color: var(--text); }
 .wave-unlabelled ul { margin: 8px 0 0; padding-left: 18px; color: var(--text-muted); }
 .wave-unlabelled li { margin: 4px 0; }
-@media (max-width: 720px) { .wave-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } .wave-figures div:nth-child(3) { border-left: 0; } .wave-figures div:nth-child(n+3) { border-top: 1px solid var(--border); } }
+@media (max-width: 720px) { .wave-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } .wave-figures div:nth-child(3) { border-left: 0; } .wave-figures div:nth-child(n+3) { border-top: 1px solid var(--border); } .wave-figures div:nth-child(5) { border-left: 0; } }
 
 .proof-subhead { margin: 36px 0 0; }
 #proof .note + .facts { margin-top: 16px; }
