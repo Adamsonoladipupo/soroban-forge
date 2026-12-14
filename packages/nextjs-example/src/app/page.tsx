@@ -1,9 +1,9 @@
 import Link from "next/link";
 
+import { proofs, RECEIPT } from "./proof";
+
 const REPO = "https://github.com/Meet-hybrid/soroban-forge";
 const EXPLORER = "https://stellar.expert/explorer/testnet";
-const ESCROW_ID = "CBYCNDVIYDPVJ4BH24NCUISNOBVBVB4FQWAYSN6MXYP35BRR43APNAIS";
-const WASM_SHA = "d532340f0ddaeb0faaafbdab3913a48a7715ffd2bcff8b36b739195f6da401a4";
 
 const contracts = [
   {
@@ -38,13 +38,6 @@ const contracts = [
   },
 ];
 
-const rounds = [
-  ["1", "Buyer deposits and releases to the seller", "Paid to seller", "7e1f466d5b0bb6d756203563fb87fe6fbebef45b1e56ec7d63f7d461c39f8b36"],
-  ["2", "Buyer disputes, arbiter rules for the seller", "Paid to seller", "1f83e19643f63d006ec7a1178056cd4eae483c7b2e792b98aaf12fd788ce9eb2"],
-  ["3", "Seller disputes, arbiter rules for the buyer", "Refunded", "313808efb28f0eac9eee7ae19f6d6c627591802665b247109888bc9f9e27fe17"],
-  ["4", "Seller requests release; early execution is refused; executed after the window", "Paid to seller", "b5ab2e5abf8eeaacbd3dd677a2dce93641777c59220d919d23f038fbf1659399"],
-  ["5", "Seller requests release; buyer approves at once", "Paid to seller", "d1f7575a3f06f3b96b7c439ac93652739ebb47d86212ec3720dcfee091f7beeb"],
-];
 
 // The v0.2.1 release WASMs, deployed on testnet and run end to end in one
 // proof (docs/testnet/contracts-v0.2.1-receipt.json).
@@ -144,61 +137,95 @@ cargo test --workspace --locked`}</code>
             </tbody>
           </table>
         </div>
-        <h3 className="proof-subhead">Escrow in detail</h3>
+        <h3 className="proof-subhead">Each contract in detail</h3>
         <p className="note">
-          Five escrows of 5 XLM run on 9 December 2026. The contract held nothing before the first and
-          nothing after the last: every deposit was paid out or refunded.
+          Every contract below was deployed from its v0.2.1 release asset and run on 9 December 2026.
+          Open one to see what ran, with a link to each transaction.
         </p>
-        <dl className="facts">
-          <div>
-            <dt>Contract</dt>
-            <dd>
-              <a href={`${EXPLORER}/contract/${ESCROW_ID}`} className="mono-link break">
-                {ESCROW_ID}
-              </a>
-            </dd>
-          </div>
-          <div>
-            <dt>WASM SHA-256</dt>
-            <dd className="mono break">{WASM_SHA}</dd>
-          </div>
-          <div>
-            <dt>Build</dt>
-            <dd>
-              <a href={`${REPO}/releases/tag/v0.2.1`}>v0.2.1 release</a> · rustc 1.96.0 · 74,769 bytes
-            </dd>
-          </div>
-        </dl>
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Flow</th>
-                <th>Outcome</th>
-                <th>Transaction</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rounds.map(([n, flow, outcome, tx]) => (
-                <tr key={n}>
-                  <td>{n}</td>
-                  <td>{flow}</td>
-                  <td>{outcome}</td>
-                  <td>
-                    <a href={`${EXPLORER}/tx/${tx}`} className="mono-link">
-                      {short(tx)}
-                    </a>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {proofs.map((proof, index) => (
+          <details key={proof.key} className="proof-detail" open={index === 0}>
+            <summary>
+              <span>{proof.name}</span>
+              <span className="proof-detail-meta">
+                {proof.countLabel ?? `${proof.steps.length} ${proof.steps.length === 1 ? "step" : "steps"}`}
+              </span>
+            </summary>
+            <p className="note">{proof.summary}</p>
+            <dl className="facts">
+              <div>
+                <dt>Contract</dt>
+                <dd>
+                  <a href={`${EXPLORER}/contract/${proof.contractId}`} className="mono-link break">
+                    {proof.contractId}
+                  </a>
+                </dd>
+              </div>
+              <div>
+                <dt>WASM SHA-256</dt>
+                <dd className="mono break">{proof.wasmSha256}</dd>
+              </div>
+              <div>
+                <dt>Build</dt>
+                <dd>
+                  <a href={`${REPO}/releases/tag/v0.2.1`}>v0.2.1 release</a> · {proof.wasm} · rustc 1.96.0 ·{" "}
+                  {proof.bytes.toLocaleString("en-US")} bytes
+                </dd>
+              </div>
+              <div>
+                <dt>Deployed</dt>
+                <dd>
+                  {proof.deployTxs.map((tx, i) => (
+                    <span key={tx}>
+                      {i > 0 && " · "}
+                      <a href={`${EXPLORER}/tx/${tx}`} className="mono-link">
+                        {short(tx)}
+                      </a>
+                    </span>
+                  ))}
+                </dd>
+              </div>
+              <div>
+                <dt>Contract balance</dt>
+                <dd>{proof.balances}</dd>
+              </div>
+            </dl>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Step</th>
+                    <th>Result</th>
+                    <th>Transaction</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {proof.steps.map((step, i) => (
+                    <tr key={`${proof.key}-${i}`}>
+                      <td>{i + 1}</td>
+                      <td>{step.step}</td>
+                      <td>{step.result}</td>
+                      <td>
+                        {step.tx ? (
+                          <a href={`${EXPLORER}/tx/${step.tx}`} className="mono-link">
+                            {short(step.tx)}
+                          </a>
+                        ) : (
+                          <span className="muted">none: refused before submitting</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        ))}
         <p className="note">
-          Check the deployed bytes yourself with <code>bash scripts/demo-testnet.sh --verify-deployed</code>.
-          The full list of transactions is in{" "}
-          <a href={`${REPO}/blob/develop/docs/testnet/contracts-v0.2.1-receipt.json`}>the receipt</a>.
+          Check that all six deployed contracts match the release byte for byte with{" "}
+          <code>bash scripts/verify-testnet-deployments.sh</code> (read-only, no keys). Every call, including
+          the ones not listed above, is in{" "}
+          <a href={`${REPO}/blob/develop/docs/testnet/${RECEIPT}`}>the receipt</a>.
         </p>
       </section>
 

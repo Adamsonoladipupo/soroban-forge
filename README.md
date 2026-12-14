@@ -27,8 +27,8 @@ release's `provenance-manifest.json`. Every step below was executed live on
 transaction is in
 [docs/testnet/contracts-v0.2.1-receipt.json](docs/testnet/contracts-v0.2.1-receipt.json);
 rerun it with [scripts/contracts-testnet-proof.mjs](scripts/contracts-testnet-proof.mjs).
-Check the deployed escrow bytes yourself with
-`bash scripts/demo-testnet.sh --verify-deployed` (read-only, no keys), and see the
+Check that all six deployed contracts match the release byte for byte with
+`bash scripts/verify-testnet-deployments.sh` (read-only, no keys), and see the
 [walkthrough](docs/WALKTHROUGH.md) for each step with expected output.
 
 | Artifact        | Value                                                                                         |
@@ -62,6 +62,26 @@ matching the in-repo conservation property test.
 | Subscription payments | [`CDA5VN3W…6YSVWZQ`](https://stellar.expert/explorer/testnet/contract/CDA5VN3WTDNZRMWX25SF6TD34IO6GJ7PSGFPFJC5U6AKUNTL56YSVWZQ) | 20 XLM prepaid; a charge before the period pays 0; two 5 XLM charges [tx](https://stellar.expert/explorer/testnet/tx/63a1284fd25fdeb9bc1e13014791041f390fc43ac61f75be97ba332370edd0f8); a charge while paused is refused (`#3`); cancel refunds the 10 XLM left [tx](https://stellar.expert/explorer/testnet/tx/044f7c5b62cd2b902a69927655680bec1bf8e6b7cfd3347dd443bed65b5491c2). Pull mode, no deposit: the provider's charge with no allowance moves nothing [tx](https://stellar.expert/explorer/testnet/tx/44b8eaab86ba0f1a4daf455e1e1b060fd6a2af27f3f706f510e9488dbbdb6c17); after the subscriber's `approve` [tx](https://stellar.expert/explorer/testnet/tx/8533a70e0c9ac09c6040747d411c30b3219292e5ccd4fdf6a8e6f997f519c516), the provider alone charges 2 XLM [tx](https://stellar.expert/explorer/testnet/tx/d6eb34452ed8ed942cd7e5c0b348b337a61487e4197ab8f085498ac7432b5d7c) | 20 → 0 |
 | Marketplace royalties | [`CDESTXLK…EWEXIY3HS`](https://stellar.expert/explorer/testnet/contract/CDESTXLKT5FCNHCFBMFKYT6DB4TBDOLLGCTDFBXDTQXPXIEEWEXIY3HS) | 5% royalty; a 100 XLM sale signed by payer and collection pays the seller exactly 95 and the recipient exactly 5 [tx](https://stellar.expert/explorer/testnet/tx/98ec48c146f5c45b49307d6715bcc2636fded0b08b6a5e4dba8167e608296ec9) | never holds funds |
 
+### Release artifacts for all six
+
+Each contract runs the WASM attached to the
+[v0.2.1 release](https://github.com/Meet-hybrid/soroban-forge/releases/tag/v0.2.1)
+(commit `645c9d2`, soroban-sdk 29.0.1, rustc 1.96.0). The hashes are also in
+[docs/testnet/contracts-v0.2.1.sha256](docs/testnet/contracts-v0.2.1.sha256),
+which the check below reads.
+
+| Contract | WASM SHA-256 | Bytes | Deployed |
+| --- | --- | --- | --- |
+| Escrow | `d532340f0ddaeb0faaafbdab3913a48a7715ffd2bcff8b36b739195f6da401a4` | 74,769 | [b82ddee0](https://stellar.expert/explorer/testnet/tx/b82ddee026eeeddcda310862f0d803998918bd95ba328353f75a640afc27b736) |
+| Vesting | `5d09c04f14f36e8f7f213d3c43494d2049c9f270818aae02dc7e15a1dc32fa4c` | 51,365 | [545b4029](https://stellar.expert/explorer/testnet/tx/545b4029b69b4477d91dbb32f3fdab67d336dc68b077a9da83ab208567644170) · [4917bf84](https://stellar.expert/explorer/testnet/tx/4917bf84a9ba4eda11ae3d1e6a792a01c850ef34ba18697494e5e0e05ea9dc32) |
+| Multi-sig wallet | `e73b7999f029f6d4236e3ec93f739074b81ea2acdd3b2dcb793c8f7508251dbf` | 56,222 | [15cb5a4e](https://stellar.expert/explorer/testnet/tx/15cb5a4e75a8c7882fe19a7e6a224c603d3f34d1c22a83b56c41d51979f9550e) · [9727fd6e](https://stellar.expert/explorer/testnet/tx/9727fd6e05a134a9a0174c23dfac56fb06f4f02a6cb7b4b181a1863007824a90) |
+| DAO governance | `a98fabcc33b5cd4f0f61935d61c7d493c6e5da7a2a457cb3ba00a2324f49be27` | 50,845 | [263344c7](https://stellar.expert/explorer/testnet/tx/263344c7396bac40ad3efebd13bc1b419851f976bb8740815b23c700bd26ae89) · [ef05a2ed](https://stellar.expert/explorer/testnet/tx/ef05a2ed915eb4344318784bf4608ea4ab7b777c693e9918428b02342fa42b60) |
+| Subscription payments | `586d9f909dc32bd1f168c54045661e0e85cb13fb01e2145823525d9591342332` | 58,036 | [c62de2cf](https://stellar.expert/explorer/testnet/tx/c62de2cfdc5a1a0adc747afabfc2cba4a48097965f7613605e913dc1938fd585) · [863c1638](https://stellar.expert/explorer/testnet/tx/863c1638cf41aa857f61e9a66c755e7d38774f63c7f895d9d739f46f8ff01390) |
+| Marketplace royalties | `e1c566758347d0010fb7f30d59ae5cbac98a98b601ea310114835d941c5e8559` | 40,540 | [91c6c0c6](https://stellar.expert/explorer/testnet/tx/91c6c0c657ce669885bc40d641c98959c352e3fab4615652cd3991b2eb6a87a0) · [f2b69179](https://stellar.expert/explorer/testnet/tx/f2b69179fb5aaa78cb4bb78fa4bb7a93e59b1a5b8f120d41daa5b73648a1721e) |
+
+The homepage's testnet proof section lists every step of each run, with a
+link to each transaction.
+
 **Do not use the v0.2.0 vesting or subscription contracts.** v0.2.0 vesting
 (`CBUEGEOJ…BB4AP4`, and the original release WASM) lets anyone create an
 unfunded schedule and claim other schedules' deposits; v0.2.1 fixes it (#822).
@@ -73,8 +93,23 @@ DAO proposal C passed but its action was not run: executing a passed proposal
 calls `execute(Bytes)` on a target contract, and none of the six contracts is
 such a target, so C's bond stays held. Error `#3` is `InvalidInput`.
 
-### Verify the deployed contract
+### Verify the deployed contracts
 
+[scripts/verify-testnet-deployments.sh](scripts/verify-testnet-deployments.sh)
+fetches the WASM deployed at each of the six proof addresses and compares its
+SHA-256 with the release hash recorded in
+[docs/testnet/contracts-v0.2.1.sha256](docs/testnet/contracts-v0.2.1.sha256).
+It needs the [Stellar CLI](https://developers.stellar.org/docs/tools/cli) and
+network access, but no keys or funds:
+
+```bash
+bash scripts/verify-testnet-deployments.sh
+# ok        soroban_forge_escrow.wasm  CBYCNDVI…APNAIS  (74769 bytes)
+# ...
+# all 6 deployed contracts match the recorded release hashes
+```
+
+For escrow there is also a scripted smoke flow.
 [scripts/demo-testnet.sh](scripts/demo-testnet.sh) fetches the WASM deployed at
 the escrow address and checks its SHA-256 against
 [docs/testnet/escrow-wasm.sha256](docs/testnet/escrow-wasm.sha256). It needs the

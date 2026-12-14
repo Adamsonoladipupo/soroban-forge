@@ -260,3 +260,10 @@ h3 { font-size: 15px; font-weight: 600; margin: 0; }
 
 .proof-subhead { margin: 36px 0 0; }
 #proof .note + .facts { margin-top: 16px; }
+.proof-detail { border: 1px solid var(--border); border-radius: 6px; padding: 0 16px; margin-top: 12px; }
+.proof-detail summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; cursor: pointer; font-weight: 500; }
+.proof-detail[open] { padding-bottom: 16px; }
+.proof-detail[open] summary { border-bottom: 1px solid var(--border); }
+.proof-detail-meta { color: var(--text-muted); font-size: 13px; font-weight: 400; }
+.proof-detail .note { margin: 12px 0 0; }
+.proof-detail .facts { margin-top: 12px; }

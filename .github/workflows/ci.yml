@@ -27,7 +27,7 @@ jobs:
         run: python3 scripts/ci/test-path-matrix.py
       - name: Testnet deployment script validation
         run: |
-          bash -n scripts/deploy-testnet.sh scripts/demo-testnet.sh
+          bash -n scripts/deploy-testnet.sh scripts/demo-testnet.sh scripts/verify-testnet-deployments.sh
           receipt="$(mktemp)"
           bash scripts/deploy-testnet.sh --dry-run --receipt "$receipt"
           python3 - "$receipt" <<'PY'
