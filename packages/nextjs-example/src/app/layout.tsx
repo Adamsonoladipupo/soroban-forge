@@ -29,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <Link href="/multisig">Multi-sig</Link>
               <Link href="/subscriptions">Subscriptions</Link>
               <Link href="/issues">Issues</Link>
+              <Link href="/admin">Admin</Link>
               <a href={REPO}>GitHub</a>
             </nav>
           </div>

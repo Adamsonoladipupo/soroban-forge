@@ -39,6 +39,55 @@ fine-grained token with read-only access to public repositories:
 Wave dates live in `packages/nextjs-example/src/app/issues/waves.ts`. When
 Drips announces a Wave, add its start and end there.
 
+## Admin area
+
+`/admin` lets a maintainer assign issues, approve fork workflow runs, approve
+pull requests, update branches and squash-merge into `develop`. It is closed
+until all three of these are set in Vercel (Project → Settings → Environment
+Variables, Production only):
+
+| Variable | What it is |
+| --- | --- |
+| `ADMIN_PASSWORD_HASH` | The admin password, hashed. Never the password itself. |
+| `ADMIN_SESSION_SECRET` | Signs the login cookie. Changing it signs everyone out. |
+| `GITHUB_ADMIN_TOKEN` | A fine-grained token that acts on GitHub as its owner. |
+
+Make the first two on your own machine; the password is typed, not passed on
+the command line:
+
+```sh
+node packages/nextjs-example/scripts/hash-admin-password.mjs
+```
+
+Make the token at GitHub → Settings → Developer settings → Fine-grained
+tokens, with **Only select repositories: soroban-forge** and these repository
+permissions: Actions (read and write), Contents (read and write), Issues
+(read and write), Pull requests (read and write). Metadata (read) is added
+automatically. Give it an expiry and renew it.
+
+How it is protected:
+
+- The password is checked on the server against the hash; the page and the
+  token never reach the browser.
+- Five wrong passwords lock that visitor out for fifteen minutes. The count is
+  kept per server instance, so the slow password hash does most of the work:
+  use 16 or more characters.
+- A signed, HTTP-only, same-site cookie keeps you signed in for twelve hours.
+- Every change must come from the site's own pages, so another site cannot
+  make a signed-in browser act.
+- Merges go only into `develop`, and only for the exact commit you saw; if new
+  commits arrive, the merge is refused until you refresh.
+
+Anyone with the password can merge into `develop`. If it leaks, change
+`ADMIN_PASSWORD_HASH` and `ADMIN_SESSION_SECRET` and revoke the token.
+
+Drips: each application made in the Drips app is posted on the issue as a
+comment from the applicant, with hidden `wave:application-id` markers. The
+admin page reads those, so it lists real applications with each applicant's
+message, and shows people who only commented separately. Assigning there is
+the same as assigning on GitHub, which Drips counts; assign before the pull
+request is merged.
+
 ## Execution modes and state indicators
 
 Visitors can distinguish simulated actions from live on-chain operations:

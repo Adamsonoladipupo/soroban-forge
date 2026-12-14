@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Admin area on the example site.** `/admin` asks for a password, then lets
+  a maintainer assign issues to their Drips applicants (read from the
+  application comments Drips posts, with each applicant's message), approve fork
+  workflow runs, approve reviews, update branches and squash-merge pull
+  requests into `develop`. GitHub's own rules still apply, and the page says
+  in plain words why a merge is blocked. Assigning on GitHub this way counts
+  on Drips the same as assigning by hand. It stays closed until three server
+  secrets are set (see `docs/VERCEL-DEPLOYMENT.md`).
+
 ### Changed
 - **Testnet runs the v0.2.1 release.** All six contracts are deployed from
   the v0.2.1 release WASMs and proven in one run

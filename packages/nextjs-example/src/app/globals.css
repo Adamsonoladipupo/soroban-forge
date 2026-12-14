@@ -260,3 +260,36 @@ h3 { font-size: 15px; font-weight: 600; margin: 0; }
 
 .proof-subhead { margin: 36px 0 0; }
 #proof .note + .facts { margin-top: 16px; }
+
+/* Admin */
+.admin-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.admin-top-actions{display:flex;gap:8px;padding-top:6px}
+.admin-tabs{margin-bottom:16px}
+.admin-login-card{max-width:380px}
+.admin-note{color:var(--text-muted);font-size:13px;margin:0 0 12px;max-width:820px}
+.admin-ok{border:1px solid #067647;border-radius:6px;color:#067647;padding:10px 14px;margin:8px 0 16px;font-size:13px}
+.admin-controls{margin-top:8px}
+.admin-list{display:grid;gap:8px}
+.admin-row{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;padding:12px 14px}
+.admin-row-main{min-width:0;flex:1;display:grid;gap:6px}
+.admin-meta{font-size:12px;color:var(--text-muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.admin-good{color:#067647}
+.admin-bad,.admin-blocker{color:#b42318}
+.admin-people{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px}
+.admin-label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);min-width:64px}
+.admin-person{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:16px;padding:2px 4px 2px 10px}
+.admin-x{border:0;background:none;color:var(--text-muted);cursor:pointer;font-size:15px;line-height:1;padding:0 6px}
+.admin-x:hover{color:#b42318}
+.admin-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;max-width:320px}
+.admin-other{width:150px;height:30px;margin-top:0}
+@media(max-width:650px){.admin-top,.admin-row{flex-direction:column}.admin-actions{justify-content:flex-start;max-width:none}}
+.admin-applications{display:grid;gap:6px}
+.admin-application{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border:1px solid var(--border);border-radius:6px;padding:8px 10px;background:var(--bg-subtle);font-size:13px}
+.admin-application p{margin:4px 0 0;color:var(--text-muted);font-size:12px;overflow-wrap:anywhere}
+.proof-detail { border: 1px solid var(--border); border-radius: 6px; padding: 0 16px; margin-top: 12px; }
+.proof-detail summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; cursor: pointer; font-weight: 500; }
+.proof-detail[open] { padding-bottom: 16px; }
+.proof-detail[open] summary { border-bottom: 1px solid var(--border); }
+.proof-detail-meta { color: var(--text-muted); font-size: 13px; font-weight: 400; }
+.proof-detail .note { margin: 12px 0 0; }
+.proof-detail .facts { margin-top: 12px; }
