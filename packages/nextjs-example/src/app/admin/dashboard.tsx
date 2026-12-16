@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { AdminIssue, AdminPull, WaitingRun } from "./server";
+import { findPerson, peopleIndex, personIssueNumbers, type Person } from "./logic";
 
 const REPO_URL = "https://github.com/Meet-hybrid/soroban-forge";
 const DRIPS_URL = "https://www.drips.network/wave/stellar";
@@ -102,8 +103,17 @@ export default function Dashboard() {
     signedOut();
   }
 
+  const people = useMemo(() => peopleIndex(issues ?? []), [issues]);
+  const match = useMemo(() => findPerson(people, query), [people, query]);
+  const person = match.exact;
+
   const shownIssues = useMemo(() => {
-    const needle = query.trim().toLowerCase();
+    // Searching an exact username shows all of that person's issues, whatever the tab.
+    if (person) {
+      const numbers = personIssueNumbers(person);
+      return (issues ?? []).filter((issue) => numbers.has(issue.number));
+    }
+    const needle = query.trim().replace(/^@/, "").toLowerCase();
     return (issues ?? [])
       .filter((issue) => {
         if (filter === "applied") return issue.applications.length > 0 && issue.assignees.length === 0;
@@ -111,7 +121,7 @@ export default function Dashboard() {
         return true;
       })
       .filter((issue) => !needle || `${issue.number} ${issue.title} ${issue.applications.map((application) => application.login).join(" ")} ${issue.commented.join(" ")} ${issue.assignees.join(" ")}`.toLowerCase().includes(needle));
-  }, [issues, filter, query]);
+  }, [issues, filter, query, person]);
 
   const counts = {
     applied: (issues ?? []).filter((issue) => issue.applications.length > 0 && issue.assignees.length === 0).length,
@@ -152,12 +162,23 @@ export default function Dashboard() {
                 <button key={key} className={`btn issue-tab ${filter === key ? "selected" : ""}`} onClick={() => setFilter(key)}>{label}<span>{counts[key]}</span></button>
               ))}
             </div>
-            <input className="issue-search" placeholder="Search number, title or person" value={query} onChange={(event) => setQuery(event.target.value)} />
+            <div className="admin-search">
+              <input className="issue-search" type="search" placeholder="Search a username, number or title" aria-label="Search issues" value={query} onChange={(event) => setQuery(event.target.value)} />
+              {query && <button className="btn btn-sm" onClick={() => setQuery("")}>Clear</button>}
+            </div>
           </div>
+          {person && <PersonSummary person={person} />}
+          {match.similar.length > 0 && (
+            <div className="admin-people admin-suggest">
+              <span className="admin-label">{person ? "Similar names" : "Did you mean"}</span>
+              {match.similar.map((other) => <PersonChip key={other.login} person={other} onPick={setQuery} />)}
+            </div>
+          )}
+          {!query.trim() && issues !== null && <Applicants people={people} onPick={setQuery} />}
           {issues === null ? <div className="issue-loading">Loading issues…</div> : shownIssues.length === 0 ? <div className="issue-empty">Nothing here.</div> : (
             <div className="admin-list">
               {shownIssues.map((issue) => (
-                <IssueRow key={issue.number} issue={issue} busy={busy} onAssign={assign} onUnassign={unassign} />
+                <IssueRow key={issue.number} issue={issue} focus={person?.login ?? null} busy={busy} onAssign={assign} onUnassign={unassign} />
               ))}
             </div>
           )}
@@ -229,15 +250,56 @@ export default function Dashboard() {
   );
 }
 
-function IssueRow({ issue, busy, onAssign, onUnassign }: {
+function PersonChip({ person, onPick }: { person: Person; onPick: (login: string) => void }) {
+  return (
+    <button className="btn btn-sm admin-chip" onClick={() => onPick(person.login)}>
+      {person.login}<span>{person.applied.length}</span>
+    </button>
+  );
+}
+
+function PersonSummary({ person }: { person: Person }) {
+  const list = (numbers: number[]) => numbers.map((number) => `#${number}`).join(", ");
+  return (
+    <div className="admin-person-summary" role="status">
+      <a href={`https://github.com/${person.login}`} target="_blank" rel="noreferrer"><strong>{person.login}</strong></a>
+      <span>Applied to {person.applied.length}{person.applied.length ? ` (${list(person.applied)})` : ""}</span>
+      <span>Assigned {person.assigned.length}{person.assigned.length ? ` (${list(person.assigned)})` : ""}</span>
+      {person.commented.length > 0 && <span>Commented on {person.commented.length} ({list(person.commented)})</span>}
+    </div>
+  );
+}
+
+const APPLICANTS_SHOWN = 30;
+
+function Applicants({ people, onPick }: { people: Person[]; onPick: (login: string) => void }) {
+  const [showAll, setShowAll] = useState(false);
+  const applicants = people.filter((person) => person.applied.length > 0);
+  if (applicants.length === 0) return null;
+  const shown = showAll ? applicants : applicants.slice(0, APPLICANTS_SHOWN);
+  return (
+    <div className="admin-people admin-suggest">
+      <span className="admin-label">Applicants ({applicants.length})</span>
+      {shown.map((person) => <PersonChip key={person.login} person={person} onPick={onPick} />)}
+      {applicants.length > shown.length && <button className="btn btn-sm issue-tab" onClick={() => setShowAll(true)}>show all</button>}
+    </div>
+  );
+}
+
+function IssueRow({ issue, focus, busy, onAssign, onUnassign }: {
   issue: AdminIssue;
+  focus: string | null;
   busy: string | null;
   onAssign: (issue: AdminIssue, login: string) => Promise<void>;
   onUnassign: (issue: AdminIssue, login: string) => Promise<void>;
 }) {
   const [other, setOther] = useState("");
   const [showAll, setShowAll] = useState(false);
-  const applications = issue.applications.filter((application) => !issue.assignees.includes(application.login));
+  const isFocus = (login: string) => focus !== null && login.toLowerCase() === focus.toLowerCase();
+  // The searched person's application comes first, so it is never hidden behind "show all".
+  const applications = issue.applications
+    .filter((application) => !issue.assignees.includes(application.login))
+    .sort((a, b) => Number(isFocus(b.login)) - Number(isFocus(a.login)));
   const shown = showAll ? applications : applications.slice(0, 6);
   const assignButton = (login: string) => (
     <button className="btn btn-sm" disabled={busy !== null} onClick={() => void onAssign(issue, login)}>
@@ -255,7 +317,7 @@ function IssueRow({ issue, busy, onAssign, onUnassign }: {
           <span className="admin-label">Assigned</span>
           {issue.assignees.length === 0 && <span className="admin-meta">nobody</span>}
           {issue.assignees.map((login) => (
-            <span className="admin-person" key={login}>
+            <span className={`admin-person${isFocus(login) ? " admin-focus" : ""}`} key={login}>
               <a href={`https://github.com/${login}`} target="_blank" rel="noreferrer">{login}</a>
               <button className="admin-x" aria-label={`Unassign ${login}`} disabled={busy !== null} onClick={() => void onUnassign(issue, login)}>×</button>
             </span>
@@ -266,7 +328,7 @@ function IssueRow({ issue, busy, onAssign, onUnassign }: {
         {shown.length > 0 && (
           <div className="admin-applications">
             {shown.map((application) => (
-              <div className="admin-application" key={application.login}>
+              <div className={`admin-application${isFocus(application.login) ? " admin-focus" : ""}`} key={application.login}>
                 <div>
                   <a href={`https://github.com/${application.login}`} target="_blank" rel="noreferrer"><strong>{application.login}</strong></a>
                   <span className="admin-meta"> · {ago(application.appliedAt)}</span>
