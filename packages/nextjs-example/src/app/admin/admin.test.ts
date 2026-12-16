@@ -12,7 +12,7 @@ import {
   isValidSession,
   verifyPassword,
 } from "./session.ts";
-import { applicationMessage, interestByIssue, latestReviews, mergeBlocker, summarizeChecks, type MergeFacts } from "./logic.ts";
+import { applicationMessage, findPerson, interestByIssue, latestReviews, mergeBlocker, peopleIndex, personIssueNumbers, summarizeChecks, type MergeFacts } from "./logic.ts";
 
 const SECRET = "a".repeat(40);
 const NOW = 1_800_000_000;
@@ -137,4 +137,52 @@ test("merging is refused with a plain reason until GitHub would accept it", () =
   assert.match(mergeBlocker({ ...ready, mergeableState: "behind" }) ?? "", /update the branch/);
   assert.equal(mergeBlocker({ ...ready, approvals: 0 }), "Needs an approving review");
   assert.equal(mergeBlocker({ ...ready, mergeableState: "blocked" }), "Blocked by branch protection");
+});
+
+const applied = (...logins: string[]) => logins.map((login) => ({ login }));
+const SEARCH_ISSUES = [
+  { number: 12, applications: applied("alice", "bob"), assignees: [], commented: [] },
+  { number: 3, applications: applied("Alice"), assignees: ["alice"], commented: [] },
+  { number: 7, applications: applied("alice", "malice"), assignees: [], commented: ["bob"] },
+  { number: 9, applications: applied("alice"), assignees: [], commented: ["alice"] },
+  { number: 20, applications: [], assignees: ["carol"], commented: [] },
+];
+
+test("one person's issues are gathered across all open issues, ignoring case", () => {
+  const people = peopleIndex(SEARCH_ISSUES);
+  const alice = people.find((person) => person.login.toLowerCase() === "alice");
+  assert.deepEqual(alice && { applied: alice.applied, assigned: alice.assigned, commented: alice.commented }, {
+    applied: [3, 7, 9, 12],
+    assigned: [3],
+    commented: [9],
+  });
+  assert.deepEqual(alice && [...personIssueNumbers(alice)].sort((a, b) => a - b), [3, 7, 9, 12]);
+  assert.equal(people.filter((person) => person.login.toLowerCase() === "alice").length, 1);
+});
+
+test("people are listed by how many issues they applied to, then by name", () => {
+  const people = peopleIndex(SEARCH_ISSUES);
+  assert.deepEqual(people.map((person) => [person.login, person.applied.length]), [
+    ["alice", 4],
+    ["bob", 1],
+    ["malice", 1],
+    ["carol", 0],
+  ]);
+});
+
+test("an exact username wins over names that only contain it", () => {
+  const people = peopleIndex(SEARCH_ISSUES);
+  const found = findPerson(people, "  @ALICE ");
+  assert.equal(found.exact?.login, "alice");
+  assert.deepEqual(found.similar.map((person) => person.login), ["malice"]);
+});
+
+test("a partial name suggests people but picks no one", () => {
+  const people = peopleIndex(SEARCH_ISSUES);
+  const found = findPerson(people, "lic");
+  assert.equal(found.exact, null);
+  assert.deepEqual(found.similar.map((person) => person.login), ["alice", "malice"]);
+  assert.deepEqual(findPerson(people, "   "), { exact: null, similar: [] });
+  assert.deepEqual(findPerson(people, "nobody"), { exact: null, similar: [] });
+  assert.equal(findPerson(people, "a", 1).similar.length, 1);
 });
