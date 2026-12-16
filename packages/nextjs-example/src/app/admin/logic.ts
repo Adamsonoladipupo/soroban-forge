@@ -1,21 +1,52 @@
 export const MERGE_BASE = "develop";
 
-export type CheckRun = { name: string; status: string; conclusion: string | null };
-export type ChecksSummary = { passed: number; failed: number; pending: number; failing: string[] };
+export type CheckRun = { name: string; status: string; conclusion: string | null; html_url?: string | null };
+// passed excludes skipped; pending is running + queued (anything not finished).
+export type ChecksSummary = {
+  total: number;
+  passed: number;
+  skipped: number;
+  failed: number;
+  running: number;
+  queued: number;
+  pending: number;
+  failing: string[];
+  failingRuns: Array<{ name: string; url: string | null }>;
+};
 
-const OK = new Set(["success", "neutral", "skipped"]);
+const PASSED = new Set(["success", "neutral"]);
 
 export function summarizeChecks(runs: CheckRun[]): ChecksSummary {
-  const summary: ChecksSummary = { passed: 0, failed: 0, pending: 0, failing: [] };
+  const summary: ChecksSummary = { total: runs.length, passed: 0, skipped: 0, failed: 0, running: 0, queued: 0, pending: 0, failing: [], failingRuns: [] };
   for (const run of runs) {
-    if (run.status !== "completed") summary.pending += 1;
-    else if (OK.has(run.conclusion ?? "")) summary.passed += 1;
+    if (run.status !== "completed") {
+      summary.pending += 1;
+      if (run.status === "in_progress") summary.running += 1;
+      else summary.queued += 1;
+    } else if (PASSED.has(run.conclusion ?? "")) summary.passed += 1;
+    else if (run.conclusion === "skipped") summary.skipped += 1;
     else {
       summary.failed += 1;
       summary.failing.push(run.name);
+      summary.failingRuns.push({ name: run.name, url: run.html_url ?? null });
     }
   }
   return summary;
+}
+
+export type ChecksState = "waiting-approval" | "none" | "failed" | "running" | "passed";
+
+// One word for the colour and wording of a pull request's checks.
+export function checksState(checks: ChecksSummary, waitingRuns: number): ChecksState {
+  if (checks.failed > 0) return "failed";
+  if (checks.pending > 0) return "running";
+  if (waitingRuns > 0) return "waiting-approval";
+  if (checks.total === 0) return "none";
+  return "passed";
+}
+
+export function checksDone(checks: ChecksSummary): number {
+  return checks.total - checks.pending;
 }
 
 export type Review = { user: { login: string } | null; state: string; submitted_at?: string };

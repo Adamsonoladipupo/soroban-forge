@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { AdminIssue, AdminPull, WaitingRun } from "./server";
-import { findPerson, peopleIndex, personIssueNumbers, type Person } from "./logic";
+import { checksDone, checksState, findPerson, peopleIndex, personIssueNumbers, type ChecksSummary, type Person } from "./logic";
+
+const CHECKS_REFRESH_MS = 30_000;
 
 const REPO_URL = "https://github.com/Meet-hybrid/soroban-forge";
 const DRIPS_URL = "https://www.drips.network/wave/stellar";
@@ -70,6 +72,17 @@ export default function Dashboard() {
     void loadIssues();
     void loadPulls();
   }, [loadIssues, loadPulls]);
+
+  // While any pull request still has checks running, refresh every 30 seconds
+  // so progress can be watched without pressing Refresh. Paused in a hidden tab.
+  const checksRunning = (pulls ?? []).some((pull) => pull.checks.pending > 0);
+  useEffect(() => {
+    if (!checksRunning) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadPulls();
+    }, CHECKS_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [checksRunning, loadPulls]);
 
   async function act(key: string, path: string, method: string, body: unknown, success: string, reload: () => Promise<void>) {
     setBusy(key);
@@ -198,11 +211,8 @@ export default function Dashboard() {
                       {pull.author ?? "unknown"} · {pull.branch} → {pull.base} · updated {ago(pull.updatedAt)}
                       {pull.draft && <span className="issue-pill">draft</span>}
                     </div>
+                    <ChecksProgress checks={pull.checks} waitingRuns={pull.waitingRuns.length} />
                     <div className="admin-meta">
-                      <span className={pull.checks.failed ? "admin-bad" : pull.checks.pending ? "" : "admin-good"}>
-                        Checks: {pull.checks.passed} passed{pull.checks.failed ? `, ${pull.checks.failed} failed` : ""}{pull.checks.pending ? `, ${pull.checks.pending} running` : ""}
-                      </span>
-                      {" · "}
                       Reviews: {Object.keys(pull.reviews).length ? Object.entries(pull.reviews).map(([login, state]) => `${login} ${state.toLowerCase().replace("_", " ")}`).join(", ") : "none"}
                     </div>
                     {pull.blocker && <div className="admin-meta admin-blocker">{pull.blocker}</div>}
@@ -247,6 +257,46 @@ export default function Dashboard() {
         </section>
       )}
     </main>
+  );
+}
+
+function ChecksProgress({ checks, waitingRuns }: { checks: ChecksSummary; waitingRuns: number }) {
+  const state = checksState(checks, waitingRuns);
+  const done = checksDone(checks);
+  const parts = [
+    `${checks.passed} passed`,
+    checks.skipped ? `${checks.skipped} skipped` : "",
+    checks.failed ? `${checks.failed} failed` : "",
+    checks.running ? `${checks.running} running` : "",
+    checks.queued ? `${checks.queued} queued` : "",
+  ].filter(Boolean);
+  const width = (count: number) => `${checks.total ? (count / checks.total) * 100 : 0}%`;
+  return (
+    <div className={`admin-checks admin-checks-${state}`}>
+      {checks.total > 0 && (
+        <div className="admin-checks-bar" role="progressbar" aria-label="Checks finished" aria-valuemin={0} aria-valuemax={checks.total} aria-valuenow={done}>
+          <span className="seg-passed" style={{ width: width(checks.passed) }} />
+          <span className="seg-skipped" style={{ width: width(checks.skipped) }} />
+          <span className="seg-failed" style={{ width: width(checks.failed) }} />
+        </div>
+      )}
+      <div className="admin-meta">
+        {checks.total > 0 ? <><strong>Checks {done} of {checks.total} done</strong> · {parts.join(" · ")}</> : <strong>No checks yet</strong>}
+        {state === "waiting-approval" && <span className="admin-bad"> · {checks.total ? "more checks" : "checks"} haven&apos;t started: approve workflows first</span>}
+        {state === "running" && <span> · refreshing every 30 s</span>}
+      </div>
+      {checks.failingRuns.length > 0 && (
+        <div className="admin-meta admin-bad">
+          Failed:{" "}
+          {checks.failingRuns.map((run, index) => (
+            <span key={`${run.name}-${index}`}>
+              {index > 0 && ", "}
+              {run.url ? <a href={run.url} target="_blank" rel="noreferrer">{run.name}</a> : run.name}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
