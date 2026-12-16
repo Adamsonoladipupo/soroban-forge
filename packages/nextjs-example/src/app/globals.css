@@ -277,6 +277,15 @@ h3 { font-size: 15px; font-weight: 600; margin: 0; }
 .admin-meta{font-size:12px;color:var(--text-muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .admin-good{color:#067647}
 .admin-bad,.admin-blocker{color:#b42318}
+.admin-checks{display:flex;flex-direction:column;gap:4px;margin:4px 0}
+.admin-checks-bar{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--border);max-width:360px}
+.admin-checks-bar span{display:block;height:100%}
+.admin-checks-bar .seg-passed{background:#12b76a}
+.admin-checks-bar .seg-skipped{background:var(--text-muted);opacity:.5}
+.admin-checks-bar .seg-failed{background:#f04438}
+.admin-checks-passed strong{color:#067647}
+.admin-checks-failed strong{color:#b42318}
+@media (prefers-color-scheme: dark){.admin-checks-passed strong{color:#47cd89}.admin-checks-failed strong{color:#f97066}}
 .admin-people{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px}
 .admin-label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);min-width:64px}
 .admin-person{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:16px;padding:2px 4px 2px 10px}

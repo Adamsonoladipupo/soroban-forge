@@ -12,7 +12,7 @@ import {
   isValidSession,
   verifyPassword,
 } from "./session.ts";
-import { applicationMessage, findPerson, interestByIssue, latestReviews, mergeBlocker, peopleIndex, personIssueNumbers, summarizeChecks, type MergeFacts } from "./logic.ts";
+import { applicationMessage, checksDone, checksState, findPerson, interestByIssue, latestReviews, mergeBlocker, peopleIndex, personIssueNumbers, summarizeChecks, type MergeFacts } from "./logic.ts";
 
 const SECRET = "a".repeat(40);
 const NOW = 1_800_000_000;
@@ -59,14 +59,48 @@ test("five wrong passwords lock that visitor out for fifteen minutes", () => {
   assert.equal(limiter.secondsLocked("1.2.3.4", NOW), 0);
 });
 
-test("checks are counted as passed, failed or still running", () => {
+test("checks are counted as passed, skipped, failed, running or queued", () => {
   const summary = summarizeChecks([
     { name: "build", status: "completed", conclusion: "success" },
+    { name: "notes", status: "completed", conclusion: "neutral" },
     { name: "docs", status: "completed", conclusion: "skipped" },
-    { name: "lint", status: "completed", conclusion: "failure" },
+    { name: "lint", status: "completed", conclusion: "failure", html_url: "https://github.com/x/runs/1" },
+    { name: "audit", status: "completed", conclusion: "timed_out" },
+    { name: "test", status: "in_progress", conclusion: null },
+    { name: "wasm", status: "queued", conclusion: null },
+    { name: "e2e", status: "waiting", conclusion: null },
+  ]);
+  assert.deepEqual(summary, {
+    total: 8,
+    passed: 2,
+    skipped: 1,
+    failed: 2,
+    running: 1,
+    queued: 2,
+    pending: 3,
+    failing: ["lint", "audit"],
+    failingRuns: [
+      { name: "lint", url: "https://github.com/x/runs/1" },
+      { name: "audit", url: null },
+    ],
+  });
+  assert.equal(checksDone(summary), 5);
+});
+
+test("a pull request's checks read as failed, running, waiting for approval, none or passed", () => {
+  const none = summarizeChecks([]);
+  const passed = summarizeChecks([{ name: "build", status: "completed", conclusion: "success" }]);
+  const running = summarizeChecks([{ name: "build", status: "queued", conclusion: null }]);
+  const failed = summarizeChecks([
+    { name: "build", status: "completed", conclusion: "failure" },
     { name: "test", status: "in_progress", conclusion: null },
   ]);
-  assert.deepEqual(summary, { passed: 2, failed: 1, pending: 1, failing: ["lint"] });
+  assert.equal(checksState(failed, 0), "failed");
+  assert.equal(checksState(running, 0), "running");
+  assert.equal(checksState(none, 2), "waiting-approval");
+  assert.equal(checksState(passed, 1), "waiting-approval");
+  assert.equal(checksState(none, 0), "none");
+  assert.equal(checksState(passed, 0), "passed");
 });
 
 test("a reviewer's latest verdict wins, and comments do not undo an approval", () => {
@@ -125,14 +159,14 @@ test("merging is refused with a plain reason until GitHub would accept it", () =
     base: "develop",
     draft: false,
     mergeableState: "clean",
-    checks: { passed: 5, failed: 0, pending: 0, failing: [] },
+    checks: summarizeChecks([{ name: "build", status: "completed", conclusion: "success" }]),
     approvals: 1,
   };
   assert.equal(mergeBlocker(ready), null);
   assert.match(mergeBlocker({ ...ready, base: "main" }) ?? "", /Only pull requests into develop/);
   assert.equal(mergeBlocker({ ...ready, draft: true }), "Still a draft");
-  assert.equal(mergeBlocker({ ...ready, checks: { passed: 4, failed: 1, pending: 0, failing: ["lint"] } }), "Failing: lint");
-  assert.equal(mergeBlocker({ ...ready, checks: { passed: 4, failed: 0, pending: 1, failing: [] } }), "Checks are still running");
+  assert.equal(mergeBlocker({ ...ready, checks: summarizeChecks([{ name: "lint", status: "completed", conclusion: "failure" }]) }), "Failing: lint");
+  assert.equal(mergeBlocker({ ...ready, checks: summarizeChecks([{ name: "test", status: "in_progress", conclusion: null }]) }), "Checks are still running");
   assert.equal(mergeBlocker({ ...ready, mergeableState: "dirty" }), "Has merge conflicts");
   assert.match(mergeBlocker({ ...ready, mergeableState: "behind" }) ?? "", /update the branch/);
   assert.equal(mergeBlocker({ ...ready, approvals: 0 }), "Needs an approving review");
