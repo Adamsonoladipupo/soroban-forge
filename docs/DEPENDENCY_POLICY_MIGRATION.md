@@ -1,70 +1,140 @@
-Dependency Policy Migration Plan
+# Dependency Policy
 
-Goal
+Soroban Forge enforces dependency policy with
+[cargo-deny](https://embarkstudios.github.io/cargo-deny/) for licenses,
+sources, and bans. This document replaces the earlier migration plan with the
+final implemented policy.
 
-Prepare a focused follow-up PR that pins/updates `cargo-deny` and reintroduces the `licenses` enforcement in `deny.toml` in a schema-compatible way.
+## Pinned cargo-deny version
 
-Why
-
-The repository's current `deny.toml` used fields that don't parse against the installed `cargo-deny` (v0.20.2). To avoid breaking CI we temporarily removed the `licenses` check. This follow-up will safely restore license enforcement.
-
-Steps for the follow-up PR
-
-1. Pin `cargo-deny` in CI and local testing
-   - Update the CI `dependency-policy` job to install a specific `cargo-deny` version (e.g. `0.20.2`) with:
+CI and local development use **cargo-deny 0.20.2**, installed with:
 
 ```bash
 cargo install --locked cargo-deny --version 0.20.2
 ```
 
-- This ensures the CLI and its expected `deny.toml` schema are stable across CI runs and local testing.
+Version 0.20.2 is the stable release targeted by the migration plan and
+supports the configuration schema used by this repository:
 
-2. Draft a `licenses` block compatible with `cargo-deny` v0.20.x
-   - Example snippet (validate before committing):
+- `[licenses]` with `include-dev`, `allow`, and per-crate `exceptions`
+  entries using the `crate` field.
+- The existing `[sources]` and `[bans]` fields documented in `deny.toml`.
+- Advisories remain delegated to the separate `cargo audit` CI job.
+
+The version is pinned consistently in `.github/workflows/ci.yml`, the header
+comment in `deny.toml`, and this document. Do not use an unpinned
+`cargo install cargo-deny`.
+
+## Why the license check was temporarily removed
+
+The previous `[licenses]` section was removed because its fields did not parse
+against the installed cargo-deny 0.20.2 schema, and CI installed cargo-deny
+without a version pin. That left only source and ban checks in the
+`dependency-policy` CI job. The license policy below has been validated
+directly against the pinned 0.20.2 schema and restored in `deny.toml`.
+
+## License policy
+
+`deny.toml` uses an explicit permissive allowlist. Any license identifier or
+SPDX expression that is not satisfied by an allowed identifier or a documented
+per-crate exception is rejected.
+
+### Allowed licenses
+
+The global `[licenses].allow` list is:
+
+- `MIT`
+- `Apache-2.0`
+- `Apache-2.0 WITH LLVM-exception`
+- `BSD-2-Clause`
+- `BSD-3-Clause`
+- `ISC`
+- `Unicode-3.0`
+- `CC0-1.0`
+
+`include-dev = true` is enabled so license checks also cover dev-dependency
+edges for workspace crates.
+
+SPDX `OR` expressions are accepted when at least one branch is allowed. For
+example, `MIT OR Apache-2.0` is accepted, while an expression containing
+`LGPL-2.1-or-later` alongside allowed alternatives is accepted only through its
+allowed alternative, not by allowing LGPL. SPDX `AND` expressions require every
+term to be allowed (for example, `unicode-ident` requires `Unicode-3.0` in
+addition to `MIT OR Apache-2.0`).
+
+### Disallowed licenses
+
+Copyleft and source-available license families are not allowed, including:
+
+- `GPL` (all versions)
+- `AGPL` (all versions)
+- `SSPL`
+- `LGPL` and other copyleft identifiers
+
+These licenses are denied by omission from the allowlist. Do not add wildcard,
+blanket, or broad license allowances to make a check pass.
+
+## Per-crate exceptions
+
+Use `[licenses].exceptions` only when a transitive dependency uses a license
+that cannot be reasonably added to the global allowlist. The cargo-deny 0.20.2
+schema uses `crate` (not `name`):
 
 ```toml
 [licenses]
-include-dev = true
-allow = [
-  "MIT",
-  "Apache-2.0",
-  "BSD-2-Clause",
-  "BSD-3-Clause",
-  "ISC",
-  "Unicode-DFS-2016",
-  "CC0-1.0",
-]
-# If you need to allow common dual-license expressions, list them individually
-# by crate in `exceptions` rather than relying on a parser to accept "MIT OR Apache-2.0".
 exceptions = [
-  # { name = "ahash", allow = ["MIT", "Apache-2.0"] },  # justification
+    # Reason: <why this crate needs this license and why no allowed
+    # alternative is available>
+    { crate = "crate-name", allow = ["SPDX-License-Identifier"] },
 ]
 ```
 
-- Note: Some crates use the `MIT OR Apache-2.0` SPDX expression. If v0.20.x does not accept that in `allow`, prefer per-crate exceptions that explicitly list allowed licenses.
+Every exception must have a comment in `deny.toml` documenting:
 
-3. Validate locally
+1. The crate and the license being allowed.
+2. Why the crate is in the dependency tree.
+3. Why the license is acceptable and why a globally allowed alternative is not
+   available.
+4. Confirmation that the license is not a prohibited copyleft license.
+
+Current exceptions:
+
+- `webpki-root-certs` and `webpki-roots` are allowed
+  `CDLA-Permissive-2.0`. This is a permissive data license (not copyleft) used
+  for Mozilla CA root certificate bundles. Both crates are transitive
+  dependencies of `ureq` used by the CLI and publish this license with no
+  permissive alternative.
+
+Do not introduce blanket exceptions merely to make CI pass. New exceptions
+must be justified and reviewed like any other policy change.
+
+## Running checks locally
+
+Install the exact pinned version, then run the same checks as CI:
 
 ```bash
-# install pinned cargo-deny locally
 cargo install --locked cargo-deny --version 0.20.2
+cargo deny --version   # expect: cargo-deny 0.20.2
 
-# run license check
+python3 scripts/ci/lint-workflows.py
 cargo deny check licenses
+cargo deny check sources
+cargo deny check bans
+cargo deny check licenses sources bans
 ```
 
-4. Re-enable CI license check
-   - Re-add `cargo deny check licenses` to `.github/workflows/ci.yml` once local validation passes.
-   - Ensure CI installs the pinned `cargo-deny` version.
+The `dependency-policy` CI job installs cargo-deny 0.20.2 with the same
+`cargo install --locked cargo-deny --version 0.20.2` command and runs the
+license, sources, and bans checks as separate steps. The combined command above
+must also pass locally before opening or updating a pull request.
 
-5. Documentation & PR description
-   - Explain in the PR why we pinned the version and how to update the `licenses` block in future.
-   - Include the `cargo deny` output from local runs as the baseline.
+## Changing the policy
 
-Notes & rationale
-
-- We deliberately delegate advisories to `cargo audit` to avoid duplicate noise.
-- Dual-license SPDX expressions can be handled either by updating the `allow` list if supported by the pinned `cargo-deny` version or by adding explicit per-crate exceptions (preferred for clarity).
-- The PR should be small and focused: pin/tooling + `deny.toml` license block + verification output.
-
-If you want, I can draft the follow-up PR branch content now (the `licenses` snippet and the CI change) and run the validation locally using `cargo-deny 0.20.2` to capture the baseline output for the PR body.
+- Keep existing source and ban policies intact unless the change is separately
+  reviewed.
+- Validate any `deny.toml` change against the pinned cargo-deny version before
+  committing.
+- If the cargo-deny version is updated, update it in CI, `deny.toml`, and this
+  document together and rerun all checks.
+- Do not update application dependencies or `Cargo.lock` as part of a
+  dependency-policy-only change.
