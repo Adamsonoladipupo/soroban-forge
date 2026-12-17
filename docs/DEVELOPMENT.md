@@ -105,8 +105,8 @@ Secrets are never echoed; suspected secret values are reported as `[REDACTED]`. 
 with code `0` and invalid plans exit with code `1`.
 
 ```bash
-# Install or update Rust
-rustup update stable
+# Install the pinned Rust toolchain (rustup reads rust-toolchain.toml)
+rustup toolchain install 1.96.0
 
 # Install required components
 rustup component add rustfmt clippy
@@ -117,9 +117,9 @@ rustup target add wasm32v1-none
 
 ### Stellar CLI
 
-Required to build contracts to WASM (soroban-sdk 29 rejects plain
+Required to build contracts to WASM (soroban-sdk 30 rejects plain
 `cargo build --target wasm32v1-none`), and for deployment and contract
-interaction. Use v25.2.0 or newer:
+interaction. Use v30.1.0 or newer (the version pinned by CI):
 
 ```bash
 cargo install --locked stellar-cli
@@ -127,7 +127,9 @@ cargo install --locked stellar-cli
 
 ### soroban-sdk Version
 
-The project uses soroban-sdk 27.x. See `rust-toolchain.toml` for the exact pinned version.
+The project uses soroban-sdk 30.0.0, with soroban-sdk-macros 30.0.0 pinned in
+`Cargo.toml`. The Rust compiler and `wasm32v1-none` target are pinned in
+`rust-toolchain.toml` (Rust 1.96.0).
 
 ## Clone and Setup
 
@@ -152,20 +154,15 @@ make build
 ### Release Build (WASM Artifacts)
 
 ```bash
-cargo build --locked --release --target wasm32v1-none -p soroban-forge-escrow
+stellar contract build --locked --profile release --optimize=false \
+  --package soroban-forge-escrow
 # Builds: target/wasm32v1-none/release/soroban_forge_escrow.wasm
 ```
 
 ### Build All Contracts for Release
 
 ```bash
-cargo build --locked --release --target wasm32v1-none \
-  --package soroban-forge-escrow \
-  --package soroban-forge-vesting \
-  --package soroban-forge-multi-sig-wallet \
-  --package soroban-forge-dao-governance \
-  --package soroban-forge-subscription-payments \
-  --package soroban-forge-marketplace-royalties
+stellar contract build --locked --profile release --optimize=false
 ```
 
 ### Build and Check WASM with the Developer CLI
@@ -174,7 +171,7 @@ The CLI can build one contract or all six contract packages for the required
 `wasm32v1-none` target. It runs
 `stellar contract build --locked --profile release --optimize=false`, the same
 command CI and `scripts/provenance.sh` use, so its artifacts hash the same as
-theirs. This needs stellar-cli v25.2.0 or newer on `PATH`: soroban-sdk rejects
+theirs. This needs stellar-cli v30.1.0 or newer on `PATH`: soroban-sdk rejects
 a plain `cargo build --target wasm32v1-none`. Use `--package` to select a single
 contract; without it, the CLI builds all contract packages and skips the
 host-only CLI and shared utility crates.

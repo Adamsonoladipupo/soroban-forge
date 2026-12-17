@@ -3,7 +3,7 @@
 [![License](https://img.shields.io/badge/License-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 [![CI](https://github.com/Meet-hybrid/soroban-forge/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/Meet-hybrid/soroban-forge/actions/workflows/ci.yml?query=branch%3Adevelop)
 [![Rust](https://img.shields.io/badge/Rust-1.96.0-orange)](rust-toolchain.toml)
-[![soroban-sdk](https://img.shields.io/badge/soroban--sdk-29.0.1-654FF0)](Cargo.toml)
+[![soroban-sdk](https://img.shields.io/badge/soroban--sdk-30.0.0-654FF0)](Cargo.toml)
 
 **Soroban Forge** is the payment layer for Stellar smart contracts: **escrow,
 vesting, subscriptions and royalty settlement** that move real SEP-41 tokens,
@@ -209,7 +209,7 @@ flowchart LR
 
     shared[shared-utils<br/>errors · types · storage patterns]
     testutils[test-utils<br/>Env harness · mock accounts]
-    sdk[soroban-sdk 29.0.1 / macros 27.0.6]
+    sdk[soroban-sdk 30.0.0 / macros 30.0.0]
     cli[cli<br/>build · lint · test · deploy · new · verify · invoke · events · inspect · doctor]
     ts[typescript-sdk]
     net[(Stellar network)]
@@ -280,13 +280,13 @@ run through `cargo test --workspace`.
 ### 1. Prerequisites
 
 The workspace pins **Rust 1.96.0** in `rust-toolchain.toml` (rustup installs it
-and the `wasm32v1-none` target on first use). soroban-sdk 29 contracts must be
-built to WASM with the **Stellar CLI v25.2.0 or newer**; plain
-`cargo build --target wasm32v1-none` is rejected.
+and the `wasm32v1-none` target on first use). soroban-sdk 30 contracts must be
+built to WASM with the **Stellar CLI v30.1.0 or newer** (the version pinned by
+CI); plain `cargo build --target wasm32v1-none` is rejected.
 
 ```bash
 cargo install --locked stellar-cli       # or see developers.stellar.org/docs/tools/cli
-stellar --version                        # 25.2.0 or newer
+stellar --version                        # 30.1.0 or newer
 ```
 
 ### 2. Clone and verify
