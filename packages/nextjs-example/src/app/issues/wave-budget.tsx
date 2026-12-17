@@ -2,11 +2,15 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { WaveIssue, WaveReport } from "../api/waves/route";
+import type { MergedCampaign, MergedWave } from "./merged";
 
 type Data = {
   budget: number;
   complexityPoints: Record<string, number>;
   waves: WaveReport[];
+  merged: MergedWave[] | null;
+  campaign: MergedCampaign | null;
+  mergedError: string | null;
   fetchedAt: string;
   error?: string;
 };
@@ -151,6 +155,16 @@ export default function WaveBudget() {
 
           {wave.unlabelled.length > 0 && <Unlabelled issues={wave.unlabelled} />}
 
+          {wave.start && (
+            data.mergedError ? (
+              <p className="wave-note">Merged pull requests could not be loaded: {data.mergedError}</p>
+            ) : (
+              data.merged && data.campaign && (
+                <Merged wave={data.merged.find((w) => w.number === wave.number) ?? null} all={data.merged} campaign={data.campaign} onPick={setSelected} />
+              )
+            )
+          )}
+
           <p className="wave-note">
             Worked out from GitHub labels and assignments, not read from Drips: it matches Drips only if the
             labels match what Drips approved. Updated {new Date(data.fetchedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.
@@ -175,5 +189,94 @@ function Unlabelled({ issues }: { issues: WaveIssue[] }) {
         ))}
       </ul>
     </details>
+  );
+}
+
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+function Merged({ wave, all, campaign, onPick }: { wave: MergedWave | null; all: MergedWave[]; campaign: MergedCampaign; onPick: (wave: number) => void }) {
+  const counted = all.filter((w) => w.pulls.length > 0);
+  return (
+    <div className="wave-merged">
+      <h3>Merged this Wave</h3>
+      <p className="wave-note">
+        Contributor pull requests merged during the Wave, into any branch. Points are those of the issues each one
+        closed, read from GitHub&apos;s &ldquo;Closes #&rdquo; links: a pull request without one counts 0 here,
+        though Drips may still have credited it. Maintainer and bot pull requests are left out.
+      </p>
+      {!wave || wave.pulls.length === 0 ? (
+        <p className="wave-note">No contributor pull requests were merged during this Wave.</p>
+      ) : (
+        <>
+          <dl className="wave-figures">
+            <div><dt>Merged</dt><dd>{number(wave.pulls.length)}<small>pull requests</small></dd></div>
+            <div><dt>Points delivered</dt><dd>{number(wave.points)}</dd></div>
+            <div><dt>Contributors</dt><dd>{number(wave.contributors.length)}</dd></div>
+            {wave.unlinked > 0 && <div><dt>No &ldquo;Closes #&rdquo; link</dt><dd>{number(wave.unlinked)}<small>points unknown, counted as 0</small></dd></div>}
+          </dl>
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th>Contributor</th><th>Merged</th><th>Points</th></tr></thead>
+              <tbody>
+                {wave.contributors.map((person) => (
+                  <tr key={person.login}>
+                    <td><a href={`https://github.com/${person.login}`}>{person.login}</a></td>
+                    <td>{person.pulls}</td>
+                    <td>{number(person.points)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <details className="wave-unlabelled">
+            <summary>The {wave.pulls.length} merged pull request{wave.pulls.length === 1 ? "" : "s"}</summary>
+            <ul>
+              {wave.pulls.map((pull) => (
+                <li key={pull.number}>
+                  <a href={pull.url}>#{pull.number}</a> {pull.title} <span>· {pull.author} · {shortDate(pull.mergedAt)} · </span>
+                  {pull.issues.length > 0 ? (
+                    <span>
+                      closes{" "}
+                      {pull.issues.map((issue, index) => (
+                        <span key={issue.number}>{index > 0 && ", "}<a href={issue.url}>#{issue.number}</a> ({issue.points})</span>
+                      ))}
+                    </span>
+                  ) : (
+                    <strong>no &ldquo;Closes #&rdquo; link</strong>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </details>
+        </>
+      )}
+
+      <h3>All Waves</h3>
+      {counted.length === 0 ? (
+        <p className="wave-note">No contributor pull requests merged in any Wave yet.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="table">
+            <thead><tr><th>Wave</th><th>Merged</th><th>Points</th><th>Contributors</th></tr></thead>
+            <tbody>
+              {counted.map((w) => (
+                <tr key={w.number}>
+                  <td><button type="button" className="wave-link" onClick={() => onPick(w.number)}>Wave {w.number}</button></td>
+                  <td>{number(w.pulls.length)}</td>
+                  <td>{number(w.points)}</td>
+                  <td>{number(w.contributors.length)}</td>
+                </tr>
+              ))}
+              <tr className="wave-total">
+                <td>Total</td>
+                <td>{number(campaign.pulls)}</td>
+                <td>{number(campaign.points)}</td>
+                <td>{number(campaign.contributors)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   );
 }

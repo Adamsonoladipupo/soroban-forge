@@ -24,7 +24,7 @@
 #   round 3: create -> deposit -> dispute -> resolve (arbiter refunds buyer)
 #
 # Prerequisites:
-#   - stellar CLI on PATH (v23+; tested with v28.0.0)
+#   - stellar CLI on PATH (v30+; tested with v30.1.0)
 #   - three funded mainnet identities (aliases below); create + fund them
 #     manually the first time. Real reserve math (base reserve 0.5 XLM,
 #     trustline +0.5, plus fee headroom — an account at exactly its

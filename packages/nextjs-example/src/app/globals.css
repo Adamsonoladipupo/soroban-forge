@@ -311,3 +311,8 @@ h3 { font-size: 15px; font-weight: 600; margin: 0; }
 .proof-detail-meta { color: var(--text-muted); font-size: 13px; font-weight: 400; }
 .proof-detail .note { margin: 12px 0 0; }
 .proof-detail .facts { margin-top: 12px; }
+.wave-merged{margin-top:20px;border-top:1px solid var(--border);padding-top:16px}
+.wave-merged h3{font-size:15px;margin:12px 0 6px}
+.wave-link{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit}
+.wave-link:hover{text-decoration:underline}
+.wave-total td{font-weight:600;border-top:2px solid var(--border)}

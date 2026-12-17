@@ -156,11 +156,11 @@ jobs:
         with:
           key: focused-generated-clients
       - name: Install stellar-cli
-        # Pinned prebuilt binary matching ci.yml (v28.0.0).
+        # Pinned prebuilt binary matching ci.yml (v30.1.0).
         run: |
           mkdir -p "$HOME/.local/bin"
           curl --proto '=https' --tlsv1.2 -sSfL \
-            https://github.com/stellar/stellar-cli/releases/download/v28.0.0/stellar-cli-28.0.0-x86_64-unknown-linux-gnu.tar.gz \
+            https://github.com/stellar/stellar-cli/releases/download/v30.1.0/stellar-cli-30.1.0-x86_64-unknown-linux-gnu.tar.gz \
             | tar -xz -C "$HOME/.local/bin"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/stellar" --version
