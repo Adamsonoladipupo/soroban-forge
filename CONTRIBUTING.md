@@ -31,15 +31,15 @@ By participating, you agree to uphold our Code of Conduct. Be respectful, inclus
 
 ## Development Setup
 
-The workspace tracks **stable Rust** via `rust-toolchain.toml` and builds
-contracts for the `wasm32v1-none` target required by soroban-sdk 27.x.
+The workspace pins **Rust 1.96.0** via `rust-toolchain.toml` and builds
+contracts for the `wasm32v1-none` target required by soroban-sdk 30.x.
 
 ```bash
-# Install Rust; rustup auto-installs the stable toolchain on first use
+# Install Rust; rustup auto-installs the pinned toolchain on first use
 rustup component add rustfmt clippy
 rustup target add wasm32v1-none
 
-# Install Stellar CLI
+# Install Stellar CLI (v30.1.0 or newer; CI pins v30.1.0)
 cargo install --locked stellar-cli
 
 # Clone and build
