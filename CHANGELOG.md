@@ -29,6 +29,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unreleased-build footnotes are gone. All six WASMs were rebuilt outside CI
   and match the release assets byte for byte.
 
+### Security
+- RUSTSEC-2026-0543 (`chrono` is unmaintained) is ignored in
+  `.cargo/audit.toml` and both audit workflows, with the reason recorded
+  there. No crate in this workspace uses `chrono` and it is never compiled: it
+  is only the optional `chrono` dependency of `serde_with`, pulled in by
+  `stellar-xdr` and `soroban-ledger-snapshot`, and no patched release exists
+  because every version is affected.
+
 ## [0.2.1] - 2026-12-09
 
 Two fixes that change how callers use the contracts; read them before

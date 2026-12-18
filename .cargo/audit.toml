@@ -17,4 +17,14 @@ ignore = [
   # 1.96.0, and contracts compile to wasm, which has no AVX-512. Remove once
   # soroban-sdk moves to ed25519-dalek 3.
   "RUSTSEC-2026-0620",
+  # RUSTSEC-2026-0543 — chrono is unmaintained (published 2026-09-14; the
+  # advisory affects all versions, so there is no patched release to bump to).
+  # Nothing in this workspace uses chrono, and it is never compiled: it only
+  # sits in Cargo.lock as the optional `chrono` dependency of serde_with 3.x,
+  # pulled in by stellar-xdr and soroban-ledger-snapshot (via soroban-sdk).
+  # Neither enables serde_with's `chrono` feature, so no chrono code is built
+  # or linked, and bumping serde_with (3.25.0) keeps the lock entry. Remove
+  # once serde_with or those crates stop listing chrono, or if any of our own
+  # crates starts depending on it (then migrate to `time` or `jiff` instead).
+  "RUSTSEC-2026-0543",
 ]

@@ -21,4 +21,4 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           # See .cargo/audit.toml for why these advisories are ignored.
           # Unmaintained-crate warnings (e.g. transitive `paste`) do not fail the job.
-          ignore: RUSTSEC-2026-0387,RUSTSEC-2026-0620
+          ignore: RUSTSEC-2026-0387,RUSTSEC-2026-0620,RUSTSEC-2026-0543
