@@ -332,6 +332,7 @@ settlement. One payer signature covers every nested token transfer in a batch.
 
 | Entrypoint | Auth | Notes / failures |
 | --- | --- | --- |
+| `validate_royalty_splits` | none | Returns the `InvalidInput` that `set_royalty_splits` would for the same split and cap; writes nothing |
 | `get_max_royalty_cap` | none | Returns 10,000 bps when no cap is configured |
 | `get_royalty` | none | `NotFound` for an unknown collection; legacy view of a split |
 | `get_royalty_splits` | none | `NotFound` for an unknown collection |
