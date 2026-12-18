@@ -333,6 +333,22 @@
       "outputs": [
         "result<void,udt:ForgeError>"
       ]
+    },
+    {
+      "name": "validate_royalty_splits",
+      "inputs": [
+        {
+          "name": "collection",
+          "type": "address"
+        },
+        {
+          "name": "recipients",
+          "type": "vec<udt:RoyaltyShare>"
+        }
+      ],
+      "outputs": [
+        "result<void,udt:ForgeError>"
+      ]
     }
   ],
   "events": [

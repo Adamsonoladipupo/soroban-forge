@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Royalty split dry run.** `validate_royalty_splits` returns the error
+  `set_royalty_splits` would, or success, without authorization or writes (#864).
 - **Admin area on the example site.** `/admin` asks for a password, then lets
   a maintainer assign issues to their Drips applicants (read from the
   application comments Drips posts, with each applicant's message), approve fork
