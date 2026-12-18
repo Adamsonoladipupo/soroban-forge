@@ -188,6 +188,18 @@
       ]
     },
     {
+      "name": "get_proposals_batch",
+      "inputs": [
+        {
+          "name": "proposal_ids",
+          "type": "vec<u64>"
+        }
+      ],
+      "outputs": [
+        "result<vec<udt:ProposalLookupResult>,udt:ForgeError>"
+      ]
+    },
+    {
       "name": "get_vote_receipt",
       "inputs": [
         {
@@ -834,6 +846,24 @@
         {
           "name": "voting_ends",
           "type": "u64"
+        }
+      ]
+    },
+    {
+      "kind": "union",
+      "name": "ProposalLookupResult",
+      "variants": [
+        {
+          "name": "Found",
+          "types": [
+            "udt:Proposal"
+          ]
+        },
+        {
+          "name": "Missing",
+          "types": [
+            "u64"
+          ]
         }
       ]
     },

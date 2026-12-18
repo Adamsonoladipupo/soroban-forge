@@ -136,6 +136,14 @@ pub trait SorobanForgeMarketplaceRoyalties {
         recipients: soroban_sdk::Vec<RoyaltyShare>,
     ) -> Result<(), soroban_forge_shared_utils::ForgeError>;
 
+    /// Dry run of `set_royalty_splits`: returns the error it would return for
+    /// these recipients, or success, without writing anything.
+    fn validate_royalty_splits(
+        env: Env,
+        collection: Address,
+        recipients: soroban_sdk::Vec<RoyaltyShare>,
+    ) -> Result<(), soroban_forge_shared_utils::ForgeError>;
+
     /// Set or update the collection-wide maximum royalty rate in basis points.
     fn set_max_royalty_cap(
         env: Env,
@@ -521,6 +529,16 @@ impl MarketplaceRoyalties {
         Ok(())
     }
 
+    /// Dry run of [`Self::set_royalty_splits`]: the same validation, with no
+    /// authorization required and nothing written.
+    pub fn validate_royalty_splits(
+        env: Env,
+        collection: Address,
+        recipients: soroban_sdk::Vec<RoyaltyShare>,
+    ) -> Result<(), ForgeError> {
+        check_royalty_splits(&env, &collection, &recipients).map(|_| ())
+    }
+
     /// Replace a collection's split atomically. Zero-rate recipients are valid.
     /// Any pending recipient rotations for this collection are cleared.
     pub fn set_royalty_splits(
@@ -528,23 +546,8 @@ impl MarketplaceRoyalties {
         collection: Address,
         recipients: soroban_sdk::Vec<RoyaltyShare>,
     ) -> Result<(), ForgeError> {
-        let count = recipients.len();
-        if count == 0 || count > MAX_ROYALTY_RECIPIENTS {
-            return Err(ForgeError::InvalidInput);
-        }
-        let mut total = 0_u32;
-        for entry in recipients.iter() {
-            total = total
-                .checked_add(entry.bps)
-                .ok_or(ForgeError::InvalidInput)?;
-        }
-        if total > 10_000 {
-            return Err(ForgeError::InvalidInput);
-        }
+        let total = check_royalty_splits(&env, &collection, &recipients)?;
         collection.require_auth();
-        if total > max_royalty_cap(&env, &collection) {
-            return Err(ForgeError::InvalidInput);
-        }
 
         // Load old splits before overwriting so we can clear their pending rotations.
         let old_splits: Option<soroban_sdk::Vec<RoyaltyShare>> = env
@@ -1438,6 +1441,28 @@ fn max_royalty_cap(env: &Env, collection: &Address) -> u32 {
         .unwrap_or(10_000)
 }
 
+/// The one set of rules for a royalty split, shared by `set_royalty_splits`
+/// and its dry run. Read-only. Returns the total rate in basis points.
+fn check_royalty_splits(
+    env: &Env,
+    collection: &Address,
+    recipients: &soroban_sdk::Vec<RoyaltyShare>,
+) -> Result<u32, ForgeError> {
+    let count = recipients.len();
+    if count == 0 || count > MAX_ROYALTY_RECIPIENTS {
+        return Err(ForgeError::InvalidInput);
+    }
+    let total = recipients
+        .iter()
+        .try_fold(0_u32, |sum, entry| sum.checked_add(entry.bps))
+        .ok_or(ForgeError::InvalidInput)?;
+    // The cap defaults to 10,000 bps and is clamped so it can never exceed it.
+    if total > max_royalty_cap(env, collection).min(10_000) {
+        return Err(ForgeError::InvalidInput);
+    }
+    Ok(total)
+}
+
 /// Clear any pending rotation records for all recipients in `splits`.
 ///
 /// Called from `set_royalty` and `set_royalty_splits` to ensure that
@@ -1734,6 +1759,9 @@ mod rotation;
 
 #[cfg(test)]
 mod rotation_props;
+
+#[cfg(test)]
+mod split_validation;
 
 #[cfg(test)]
 mod tests {

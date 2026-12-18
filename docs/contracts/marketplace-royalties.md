@@ -10,6 +10,7 @@ and settled atomically in real SEP-41 tokens by `settle_sale` (one sale) or
 ```rust
 fn set_royalty(collection, recipient, bps) -> Result<(), ForgeError>
 fn set_royalty_splits(collection, recipients: Vec<RoyaltyShare>) -> Result<(), ForgeError>
+fn validate_royalty_splits(collection, recipients: Vec<RoyaltyShare>) -> Result<(), ForgeError> // dry run, writes nothing
 fn set_max_royalty_cap(collection, max_bps) -> Result<(), ForgeError>
 fn get_max_royalty_cap(collection) -> u32
 fn set_royalty_tiers(collection, tiers: Vec<(i128, u32)>) -> Result<(), ForgeError>
