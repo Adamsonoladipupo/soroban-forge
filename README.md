@@ -210,7 +210,7 @@ flowchart LR
     shared[shared-utils<br/>errors · types · storage patterns]
     testutils[test-utils<br/>Env harness · mock accounts]
     sdk[soroban-sdk 30.0.0 / macros 30.0.0]
-    cli[cli<br/>build · lint · test · deploy · new · verify · invoke · events · inspect · doctor]
+    cli[cli<br/>21 developer subcommands:<br/>build · lint · test · deploy · deploy-check · new · scaffold-validate<br/>verify · invoke · keys · profile · decode-failure · events · inspect<br/>doctor · validate-plan · compare · storage-diff · simulate · ttl-audit · royalties]
     ts[typescript-sdk]
     net[(Stellar network)]
 
@@ -322,6 +322,8 @@ cargo run -p soroban-forge-cli -- events --contract <CONTRACT_ID> --since <LEDGE
 
 # Validate a transaction plan offline (text or --json report)
 cargo run -p soroban-forge-cli -- validate-plan --plan crates/cli/fixtures/plans/valid-create-escrow.json --expected-network testnet
+# Same validation command via its alias, plan
+cargo run -p soroban-forge-cli -- plan crates/cli/fixtures/plans/valid-create-escrow.json --expected-network testnet --json
 # Stream events in JSONL format for machine processing
 cargo run -p soroban-forge-cli -- events --contract <CONTRACT_ID> --network testnet --jsonl
 # Compare two local WASM contract interfaces
@@ -332,11 +334,31 @@ cargo run -p soroban-forge-cli -- storage-diff --source old.wasm --target new.wa
 cargo run -p soroban-forge-cli -- events --contract <CONTRACT_ID> --network testnet --stream --topic Transfer
 # Emit one decoded event object per line for machine processing
 cargo run -p soroban-forge-cli -- events --contract <CONTRACT_ID> --network testnet --format jsonl
+
+# Check deployed contracts from a deployment manifest (alias: smoke)
+cargo run -p soroban-forge-cli -- deploy-check --manifest artifacts/testnet-deployment-manifest.json --json
+# Generate or inspect Stellar keys
+cargo run -p soroban-forge-cli -- keys generate --json
+cargo run -p soroban-forge-cli -- keys inspect GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF
+# Profile simulated resource usage against budgets
+cargo run -p soroban-forge-cli -- profile --contract <CONTRACT_ID> --function balance --network testnet --json
+# Simulate a contract invocation without submitting a transaction
+cargo run -p soroban-forge-cli -- simulate --contract <CONTRACT_ID> --function balance --network testnet --json
+# Audit contract storage TTL and optionally write an extend-TTL plan
+cargo run -p soroban-forge-cli -- ttl-audit --contract <CONTRACT_ID> --network testnet --threshold 50000 --format json
+# Quote the payout breakdown for a marketplace-royalties sale
+cargo run -p soroban-forge-cli -- royalties quote --collection <CONTRACT_ID> --amount 1000000 --network testnet
 ```
 
-Commands: `build`, `lint`, `test`, `deploy`, `new`, `scaffold-validate`,
-`verify`, `invoke`, `decode-failure`, `events`, `inspect`, `compare`,
-`storage-diff` and `doctor`. Run any of them with `--help` for options.
+Commands: `build`, `lint`, `test`, `deploy`, `deploy-check` (alias: `smoke`),
+`new`, `scaffold-validate`, `verify`, `invoke`, `keys`, `profile`,
+`decode-failure`, `events`, `inspect`, `doctor`, `validate-plan` (alias: `plan`),
+`compare`, `storage-diff`, `simulate`, `ttl-audit` and `royalties`. Run any
+of them with `--help` for options. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)
+for `validate-plan`/`plan` validation and network profiles,
+[docs/cli/ttl-audit.md](docs/cli/ttl-audit.md) for `ttl-audit`, and
+[docs/tutorials/deploying-to-testnet.md](docs/tutorials/deploying-to-testnet.md)
+for `deploy-check`/`smoke` manifests.
 
 ### 5. Deploy to testnet
 
