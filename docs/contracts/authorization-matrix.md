@@ -236,6 +236,7 @@ The proposal bond is the only token custody in this contract.
 | `get_proposal_status` | none | `NotFound`; `DeadlineReached` on lazy status evaluation |
 | `get_proposal_count` | none | No errors |
 | `get_proposals` | none | `InvalidInput` for zero limit; `ArithmeticOverflow`; `NotFound` |
+| `get_proposals_batch` | none | Ordered list of `ProposalLookupResult` (`Found` / `Missing`) for up to 50 proposal IDs; `InvalidInput` if exceeded |
 | `has_voted` | none | `NotFound`; `NotInitialized` |
 | `get_vote_receipt` | none | `NotFound` for an unknown proposal; no-vote receipt otherwise |
 | `get_vote_snapshot` | none | Snapshot ledger, timestamp and weight; zero weight for a non-voter; `NotFound` for an unknown proposal |

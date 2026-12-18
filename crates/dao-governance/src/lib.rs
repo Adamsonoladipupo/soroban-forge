@@ -302,6 +302,13 @@ pub trait SorobanForgeDaoGovernance {
         proposal_id: u64,
     ) -> Result<Proposal, soroban_forge_shared_utils::ForgeError>;
 
+    /// Look up up to [`MAX_BATCH_PROPOSAL_LOOKUP`] proposals by ID in the order given.
+    /// Missing IDs return [`ProposalLookupResult::Missing`] instead of failing the batch.
+    fn get_proposals_batch(
+        env: Env,
+        proposal_ids: soroban_sdk::Vec<u64>,
+    ) -> Result<soroban_sdk::Vec<ProposalLookupResult>, soroban_forge_shared_utils::ForgeError>;
+
     /// Read a read-only proposal status summary (read-only view).
     fn get_proposal_status(
         env: Env,
@@ -499,6 +506,20 @@ pub struct VoteReceipt {
 /// Kept deliberately small (8) so that `get_voting_power` and `vote` both
 /// traverse chains in bounded time without deep recursion.
 pub const MAX_DELEGATION_DEPTH: u32 = 8;
+
+/// Maximum number of proposal IDs accepted in a single batch lookup call.
+pub const MAX_BATCH_PROPOSAL_LOOKUP: u32 = 50;
+
+/// Typed per-item result returned by [`DaoGovernance::get_proposals_batch`].
+#[allow(clippy::large_enum_variant)]
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ProposalLookupResult {
+    /// Proposal found for the requested ID.
+    Found(Proposal),
+    /// No proposal exists for the requested ID.
+    Missing(u64),
+}
 /// Snapshot ledger sequence and timestamp recorded for a proposal.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1413,6 +1434,27 @@ impl DaoGovernance {
     /// Read a stored proposal by id (read-only view).
     pub fn get_proposal(env: Env, proposal_id: u64) -> Result<Proposal, ForgeError> {
         Self::get_proposal_impl(&env, proposal_id)
+    }
+
+    /// Look up up to [`MAX_BATCH_PROPOSAL_LOOKUP`] proposals by ID in the order given.
+    /// Missing IDs yield [`ProposalLookupResult::Missing`] instead of failing the call.
+    pub fn get_proposals_batch(
+        env: Env,
+        proposal_ids: soroban_sdk::Vec<u64>,
+    ) -> Result<soroban_sdk::Vec<ProposalLookupResult>, ForgeError> {
+        if proposal_ids.len() > MAX_BATCH_PROPOSAL_LOOKUP {
+            return Err(ForgeError::InvalidInput);
+        }
+
+        let mut results = soroban_sdk::Vec::new(&env);
+        for proposal_id in proposal_ids.iter() {
+            let entry = match Self::get_proposal_impl(&env, proposal_id) {
+                Ok(proposal) => ProposalLookupResult::Found(proposal),
+                Err(_) => ProposalLookupResult::Missing(proposal_id),
+            };
+            results.push_back(entry);
+        }
+        Ok(results)
     }
 
     /// Read a read-only proposal status summary (read-only view).
@@ -5706,6 +5748,61 @@ mod tests {
                 snapshot_ledger: 42,
                 snapshot_timestamp: START,
             }
+        );
+    }
+    #[test]
+    fn get_proposals_batch_preserves_order_handles_missing_and_duplicates_and_enforces_limit() {
+        let (env, _token, _tc, _contract_id, client, accounts, target_id) = fresh_bond!();
+        env.mock_all_auths();
+
+        let p1 = client.propose(
+            &accounts.user1,
+            &target_id,
+            &soroban_sdk::Bytes::from_slice(&env, b"first"),
+            &DURATION,
+            &soroban_sdk::Vec::new(&env),
+            &None,
+        );
+        let p2 = client.propose(
+            &accounts.user2,
+            &target_id,
+            &soroban_sdk::Bytes::from_slice(&env, b"second"),
+            &DURATION,
+            &soroban_sdk::Vec::new(&env),
+            &None,
+        );
+
+        let mut query = soroban_sdk::Vec::new(&env);
+        query.push_back(999_u64);
+        query.push_back(p2);
+        query.push_back(p1);
+        query.push_back(p2);
+        query.push_back(888_u64);
+
+        let batch = client.get_proposals_batch(&query);
+        assert_eq!(batch.len(), 5);
+        assert_eq!(batch.get(0).unwrap(), ProposalLookupResult::Missing(999));
+        assert_eq!(
+            batch.get(1).unwrap(),
+            ProposalLookupResult::Found(client.get_proposal(&p2))
+        );
+        assert_eq!(
+            batch.get(2).unwrap(),
+            ProposalLookupResult::Found(client.get_proposal(&p1))
+        );
+        assert_eq!(
+            batch.get(3).unwrap(),
+            ProposalLookupResult::Found(client.get_proposal(&p2))
+        );
+        assert_eq!(batch.get(4).unwrap(), ProposalLookupResult::Missing(888));
+
+        let mut oversized = soroban_sdk::Vec::new(&env);
+        for id in 0..=(MAX_BATCH_PROPOSAL_LOOKUP as u64) {
+            oversized.push_back(id);
+        }
+        assert_eq!(
+            client.try_get_proposals_batch(&oversized),
+            Err(Ok(ForgeError::InvalidInput))
         );
     }
 }
