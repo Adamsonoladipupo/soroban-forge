@@ -335,6 +335,8 @@ settlement. One payer signature covers every nested token transfer in a batch.
 | --- | --- | --- |
 | `validate_royalty_splits` | none | Returns the `InvalidInput` that `set_royalty_splits` would for the same split and cap; writes nothing |
 | `get_max_royalty_cap` | none | Returns 10,000 bps when no cap is configured |
+| `get_collection_config` | none | `NotFound` for an unknown collection; full snapshot of royalty, splits, tiers, max cap, and pending rotations |
+| `get_recipient_earnings` | none | Lifetime royalties paid to the recipient in the given token; zero before any payout |
 | `get_royalty` | none | `NotFound` for an unknown collection; legacy view of a split |
 | `get_royalty_splits` | none | `NotFound` for an unknown collection |
 | `get_royalty_tiers` | none | Configured price-bracket tiers; empty when none are set |

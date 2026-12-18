@@ -75,6 +75,18 @@
       ]
     },
     {
+      "name": "get_collection_config",
+      "inputs": [
+        {
+          "name": "collection",
+          "type": "address"
+        }
+      ],
+      "outputs": [
+        "result<udt:CollectionConfig,udt:ForgeError>"
+      ]
+    },
+    {
       "name": "get_max_royalty_cap",
       "inputs": [
         {
@@ -100,6 +112,22 @@
       ],
       "outputs": [
         "option<address>"
+      ]
+    },
+    {
+      "name": "get_recipient_earnings",
+      "inputs": [
+        {
+          "name": "recipient",
+          "type": "address"
+        },
+        {
+          "name": "token",
+          "type": "address"
+        }
+      ],
+      "outputs": [
+        "i128"
       ]
     },
     {
@@ -464,6 +492,32 @@
     }
   ],
   "types": [
+    {
+      "kind": "struct",
+      "name": "CollectionConfig",
+      "fields": [
+        {
+          "name": "max_royalty_cap",
+          "type": "u32"
+        },
+        {
+          "name": "pending_rotations",
+          "type": "vec<tuple<address,address>>"
+        },
+        {
+          "name": "royalty",
+          "type": "udt:Royalty"
+        },
+        {
+          "name": "splits",
+          "type": "vec<udt:RoyaltyShare>"
+        },
+        {
+          "name": "tiers",
+          "type": "vec<tuple<i128,u32>>"
+        }
+      ]
+    },
     {
       "kind": "error-enum",
       "name": "ForgeError",

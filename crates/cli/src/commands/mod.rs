@@ -12,6 +12,7 @@ pub mod new;
 pub mod plan;
 mod process;
 pub mod profile;
+pub mod royalties;
 pub mod scaffold_validate;
 pub mod simulate;
 pub mod storage_diff;

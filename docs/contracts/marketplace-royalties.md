@@ -21,9 +21,11 @@ fn enable_royalty(collection) -> Result<(), ForgeError>
 fn distribute(collection, token, payer, seller, amount) -> Result<i128, ForgeError>
 fn settle_sale(collection, token, payer, seller, amount) -> Result<Settlement, ForgeError>
 fn settle_sales(collection, token, payer, sales: Vec<(seller, amount)>) -> Result<Vec<Settlement>, ForgeError>
+fn get_collection_config(collection) -> Result<CollectionConfig, ForgeError>
 fn get_royalty(collection) -> Result<Royalty, ForgeError>
 fn get_royalty_splits(collection) -> Result<Vec<RoyaltyShare>, ForgeError>
 fn get_settlement_summary(collection) -> Result<SettlementSummary, ForgeError>
+fn get_recipient_earnings(recipient, token) -> i128
 fn quote_sale(collection, amount) -> Result<SaleQuote, ForgeError>
 fn preview_settlement(collection, amount) -> Result<SettlementPreview, ForgeError>
 fn touch_ttl(collection) -> Result<(), ForgeError>
@@ -359,7 +361,14 @@ entrypoints.
 
 ## Storage & TTL Maintenance
 
-Persistent storage: `Royalty` configuration records (`DataKey::Royalty(Address)`), multi-recipient splits (`DataKey::Splits(Address)`), collection max-rate caps (`DataKey::MaxCap(Address)`), price-bracket royalty tiers (`DataKey::Tiers(Address)`), and `SettlementSummary` records (`DataKey::Summary(Address)`).
+Persistent storage: `Royalty` configuration records (`DataKey::Royalty(Address)`), multi-recipient splits (`DataKey::Splits(Address)`), collection max-rate caps (`DataKey::MaxCap(Address)`), price-bracket royalty tiers (`DataKey::Tiers(Address)`), `SettlementSummary` records (`DataKey::Summary(Address)`), and per-recipient lifetime earnings (`DataKey::Earnings(recipient, token)`).
+
+`get_collection_config(collection)` returns the full configuration snapshot
+(`royalty`, `splits`, `tiers`, `max_royalty_cap`, and `pending_rotations`) in
+one read-only result without extending storage TTL. `get_recipient_earnings(recipient, token)`
+returns the running lifetime royalties paid to a recipient in that token
+across `distribute`, `settle_sale`, and `settle_sales`, or zero before any
+payout; totals live under their own `DataKey::Earnings` key and never decrease.
 
 `set_royalty`, `set_royalty_splits`, `set_max_royalty_cap`, `set_royalty_tiers`, `distribute`, `settle_sale`, and `settle_sales` extend
 persistent storage TTL on every write to a 30-day horizon

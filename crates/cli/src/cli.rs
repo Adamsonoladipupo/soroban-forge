@@ -362,6 +362,43 @@ pub struct SimulateArgs {
 }
 
 #[derive(Args, Debug, Clone)]
+pub struct RoyaltiesArgs {
+    #[command(subcommand)]
+    pub command: RoyaltiesCommand,
+}
+
+#[derive(Subcommand, Debug, Clone)]
+pub enum RoyaltiesCommand {
+    /// Print the payout breakdown for a sale using the collection's configuration.
+    Quote(RoyaltiesQuoteArgs),
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct RoyaltiesQuoteArgs {
+    /// Collection contract address or alias.
+    #[arg(long)]
+    pub collection: String,
+    /// Sale amount in token base units.
+    #[arg(long)]
+    pub amount: i128,
+    /// Network name to use.
+    #[arg(long)]
+    pub network: Option<String>,
+    #[arg(long)]
+    pub network_profile: Option<String>,
+    #[arg(long)]
+    pub rpc_url: Option<String>,
+    #[arg(long)]
+    pub network_passphrase: Option<String>,
+    /// Public source account used for read-only simulation; no keys are needed.
+    #[arg(
+        long = "source-account",
+        default_value = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
+    )]
+    pub source_account: String,
+}
+
+#[derive(Args, Debug, Clone)]
 pub struct TtlAuditArgs {
     /// Contract address (Stellar strkey, starts with C).
     #[arg(long)]

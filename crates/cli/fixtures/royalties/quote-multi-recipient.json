@@ -1,0 +1,10 @@
+{
+  "gross": "1000",
+  "recipients": [
+    ["GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", "33"],
+    ["CA3D5KRYM6CB7OWQ6TWYRR3Z4T7GNZLKERYNZGGA5SOAOPIFY6YQGAXE", "34"]
+  ],
+  "royalty_amount": "67",
+  "seller_net": "933",
+  "rounding_residue": "0"
+}
