@@ -227,6 +227,39 @@ jobs:
         run: npm run build
         working-directory: packages/typescript-sdk
 
+  nextjs-example:
+    name: Next.js Example
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: packages/nextjs-example/package-lock.json
+      - name: Install dependencies
+        # eslint-config-next@16.5.0's optional TypeScript peer predates the
+        # TypeScript 7 pin already recorded in the lockfile. Allow npm ci to
+        # install the reviewed lockfile without changing dependency versions.
+        env:
+          NPM_CONFIG_LEGACY_PEER_DEPS: "true"
+        run: npm ci --ignore-scripts
+        working-directory: packages/nextjs-example
+      - name: Install TypeScript SDK dependencies
+        run: npm ci --ignore-scripts
+        working-directory: packages/typescript-sdk
+      - name: Build TypeScript SDK
+        # The example imports @soroban-forge/escrow-client from the local SDK's
+        # dist/ output, which is generated and not checked in.
+        run: npm run build
+        working-directory: packages/typescript-sdk
+      - name: Run tests
+        run: npm test
+        working-directory: packages/nextjs-example
+      - name: Build production bundle
+        run: npm run build
+        working-directory: packages/nextjs-example
+
   provenance:
     name: Provenance Manifest
     runs-on: ubuntu-latest
