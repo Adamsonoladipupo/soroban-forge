@@ -18,7 +18,7 @@ Each contract in Soroban Forge implements verified, production-grade WebAssembly
 | [**DAO Governance**](./dao-governance.md) | `soroban-forge-dao-governance` | Token-weighted governance | Propose, vote, finalise & dispatch, mandatory proposal anti-spam bonds, iterative DFS dependency graphs, concurrent active proposal caps |
 | [**Subscription Payments**](./subscription-payments.md) | `soroban-forge-subscription-payments` | Recurring billing & metered billing | Pull payments, prepaid custody debit, provider opt-in authorization, multi-period atomic catch-up, metered usage quotas & overage pricing, pause/resume |
 | [**Marketplace Royalties**](./marketplace-royalties.md) | `soroban-forge-marketplace-royalties` | Creator secondary sale splits | Atomic sale settlements, multi-recipient proportional splits, batch settlement (up to 20 sales), quote simulations, floor rounding |
-| [**Shared Errors**](./errors.md) | `soroban-forge-shared-utils` | Canonical error model | Standardized 15-code `ForgeError` enum across all contracts |
+| [**Shared Errors**](./errors.md) | `soroban-forge-shared-utils` | Canonical error model | Standardized 17-code `ForgeError` enum across all contracts |
 
 ---
 
@@ -73,6 +73,8 @@ The shared error enum [`ForgeError`](./errors.md) standardizes failure modes acr
 | `13` | `WithdrawalLimitExceeded` | Velocity limit breached | Withdrawal exceeds rolling window limit |
 | `14` | `SubscriptionPastDue` | Subscription is in arrears | Operation blocked while subscription is in `PastDue` |
 | `15` | `ProposerCooldown` | Concurrency limit reached | Proposer exceeded max concurrent active proposals (5) |
+| `16` | `ReleasePending` | Seller release request awaiting review | Buyer refund blocked while a release request is pending; approve the release or dispute instead |
+| `17` | `InvalidState` | Lifecycle state disallows the operation | Revising a vote on a non-`Active` proposal, replacing an escrow arbiter in a disallowed state |
 
 ---
 

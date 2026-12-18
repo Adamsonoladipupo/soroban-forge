@@ -2656,6 +2656,12 @@ mod settlement;
 #[cfg(test)]
 mod trial;
 
+// TTL chaos suite: drives seeded ledger gaps through multi-step billing
+// flows and asserts no live persistent entry expires or returns default
+// data during a legitimate flow.
+#[cfg(test)]
+mod ttl_chaos;
+
 #[cfg(test)]
 mod indexer_fixtures;
 

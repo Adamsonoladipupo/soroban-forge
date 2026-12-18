@@ -25,6 +25,8 @@ Error codes start at `1` (`0` is reserved by the Soroban host runtime).
 | `13` | `WithdrawalLimitExceeded` | Withdrawal exceeds configured rolling velocity limit. | Multi-Sig Wallet |
 | `14` | `SubscriptionPastDue` | Subscription is past due and must be caught up. | Subscription Payments |
 | `15` | `ProposerCooldown` | Proposer reached maximum allowed concurrent active proposals. | DAO Governance |
+| `16` | `ReleasePending` | A seller's release request is waiting out its review window, so the buyer's refund is blocked. | Escrow |
+| `17` | `InvalidState` | The current lifecycle state does not allow the operation. | Escrow, DAO Governance |
 
 ---
 
@@ -92,3 +94,13 @@ Emitted when an operation cannot proceed because a subscription is in arrears (`
 
 ### `ForgeError::ProposerCooldown` (15)
 Emitted when a proposer attempts to create a proposal while already having 5 concurrent active proposals (`DEFAULT_MAX_ACTIVE_PROPOSALS`).
+
+### `ForgeError::ReleasePending` (16)
+Emitted when a seller's release request is waiting out its review window and the buyer tries to take the funds back by refunding. The buyer cannot wait out the deadline to reclaim funds the seller has already asked to be paid; the buyer can use `approve_release` or raise a `dispute` instead. This applies to the buyer-authorized `refund` and `refund_basket` paths and to the permissionless `refund_expired` path while a release request is pending; a second `request_release` or `request_release_basket` while one is already waiting also returns it. It is kept distinct from `InvalidInput` so a wallet can explain why the refund was refused and offer the dispute path.
+
+### `ForgeError::InvalidState` (17)
+Emitted when an operation is rejected because the current lifecycle state does not allow it. Checked call sites include:
+- **DAO Governance**: `revise_vote` on a proposal that is not `Active` (expired, cancelled, executed, or defeated).
+- **Escrow**: arbiter replacement (`update_arbiter_index`) when the escrow status is neither `Pending` nor `Funded`.
+
+Callers should inspect the entity's current state and retry only when it enters a state that allows the operation.
